@@ -220,13 +220,60 @@ export async function getTenantExchangeUsage(id: string): Promise<unknown> {
   return res.data ?? null
 }
 
+/** One feature row inside a plan's / current-plan's `features_json`. */
+export interface IPlanFeature {
+  feature: string
+  unit_price?: number | string
+  unit_quota?: number | string
+  free_quota?: number | string
+  unit_type?: string
+  note?: string
+}
+
 /** A subscription plan returned by the external Subscription server. */
 export interface ISubscriptionPlan {
   id: string | number
   title?: string
   slug?: string
   price?: string | number
-  features_json?: Array<{ feature: string }>
+  discount_percentage?: string | number
+  total_price?: string | number
+  currency?: string
+  features_json?: IPlanFeature[]
+}
+
+/** The business's current plan (a `ClientPlan` snapshot embedded on the client record). */
+export interface ISubscriptionCurrentPlan {
+  title?: string
+  slug?: string
+  start_date?: string | null
+  end_date?: string | null
+  features_json?: IPlanFeature[]
+}
+
+/**
+ * The subscription client record (`/clients/show`) for a registered business —
+ * the business details the Subscription server holds plus its current plan.
+ */
+export interface ISubscriptionClientRecord {
+  id?: string | number
+  name?: string
+  code?: string
+  address?: string
+  address_2?: string
+  city?: string
+  country?: string
+  postcode?: string
+  contact_person?: string
+  contact_email?: string
+  contact_phone?: string
+  pan_number?: string
+  gst_number?: string
+  gst_state?: string
+  business_id?: number
+  status?: string | number
+  plan?: ISubscriptionCurrentPlan | false | null
+  [key: string]: unknown
 }
 
 /** Register ONE tenant as a client on the Subscription server (idempotent).
@@ -241,8 +288,8 @@ export async function registerTenantWithSubscription(id: string): Promise<Record
 }
 
 /** Fetch a tenant's current Subscription client record (null if not registered). */
-export async function getTenantSubscriptionStatus(id: string): Promise<Record<string, unknown> | null> {
-  const res = await api.get<Record<string, unknown> | null>(
+export async function getTenantSubscriptionStatus(id: string): Promise<ISubscriptionClientRecord | null> {
+  const res = await api.get<ISubscriptionClientRecord | null>(
     `/api/v1/siteadmin/tenants/${id}/subscription-status`,
   )
   return res.data ?? null
@@ -265,4 +312,124 @@ export async function changeTenantSubscriptionPlan(
     { successMessage: 'Plan updated' },
   )
   return res.data
+}
+
+/** One per-feature usage line item on a subscription bill. */
+export interface ISubscriptionBillProduct {
+  feature_code?: string
+  quantity?: number
+  free_quantity?: number
+  unit_price?: number
+  total_price?: number
+  description?: string
+}
+
+/** One subscription bill (a billing period) with its per-feature usage breakdown. */
+export interface ISubscriptionBill {
+  id?: string | number
+  bill_period?: string
+  reference_number?: string
+  bill_status?: string
+  payment_status?: string
+  total_price?: string | number
+  total_tax?: string | number
+  products?: ISubscriptionBillProduct[]
+}
+
+/** The SiteAdmin per-business usage report (what the Subscription service acquired). */
+export interface ISubscriptionUsageReport {
+  businessId: number
+  bills: ISubscriptionBill[]
+}
+
+/**
+ * Fetch a tenant's subscription usage report — the monthly bills the Subscription
+ * service holds for this business, each with its per-feature usage line items.
+ */
+export async function getTenantSubscriptionReport(
+  id: string,
+): Promise<ISubscriptionUsageReport> {
+  const res = await api.get<ISubscriptionUsageReport>(
+    `/api/v1/siteadmin/tenants/${id}/subscription-report`,
+  )
+  return (res.data as ISubscriptionUsageReport) ?? { businessId: 0, bills: [] }
+}
+
+/** The full per-business usage report (EzHealthTrack dashboard clone). */
+export interface IBusinessReportSummary {
+  activeBranches: number
+  activeProfileTypes: number
+  registeredPatients: number
+  activePatients: number
+  totalOrders: number
+}
+export interface IBusinessReportBranch {
+  name: string
+  code: string
+  branchType: string
+  city: string | null
+  status: string
+}
+export interface IBusinessReportPersonnel {
+  roleKey: string
+  roleName: string
+  totalPersons: number
+  active: number
+  inactive: number
+}
+export interface IMonthlyBranchByType {
+  total: number
+  opd: number | null
+  ipd: number | null
+  diagnostic: number | null
+  radiology: number | null
+  collectionCenter: number | null
+  inventory: number | null
+}
+export interface IMonthlyUserByRole {
+  total: number
+  web: number | null
+  webB2b: number | null
+  sales: number | null
+  phlebo: number | null
+  doctor: number | null
+  assistant: number | null
+}
+export interface IBusinessReportMonth {
+  period: string
+  label: string
+  source: 'stored' | 'empty'
+  orderCount: number
+  orderAmount: number
+  discountAmount: number
+  billedAmount: number
+  sms: number
+  email: number
+  whatsapp: number
+  adapters: number | null
+  resultsFilled: number
+  branchByType: IMonthlyBranchByType | null
+  userByRole: IMonthlyUserByRole | null
+}
+export interface IBusinessReport {
+  tenantId: string
+  businessId: number | null
+  generatedAt: string
+  summary: IBusinessReportSummary
+  branches: IBusinessReportBranch[]
+  personnel: IBusinessReportPersonnel[]
+  monthly: IBusinessReportMonth[]
+  gaps: string[]
+}
+
+/** Fetch the full business usage report (cards + branches + personnel + month-wise tables). */
+export async function getTenantBusinessReport(
+  id: string,
+  months = 12,
+): Promise<IBusinessReport> {
+  const res = await api.get<IBusinessReport>(
+    `/api/v1/siteadmin/tenants/${id}/business-report`,
+    { params: { months } },
+  )
+  return res.data as IBusinessReport
 }

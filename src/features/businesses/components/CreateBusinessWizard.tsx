@@ -1,14 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Modal, Button } from '@/shared/ui'
 import {
-  changeTenantSubscriptionPlan,
   createTenant,
-  getTenantSubscriptionPlans,
   registerTenantWithExchange,
-  registerTenantWithSubscription,
 } from '../services/businesses.api'
 import type {
   ICreateBusinessModalProps,
@@ -35,11 +32,9 @@ const EMPTY_FORM: ICreateTenantForm = {
 const INIT_RESULTS: IRunResults = {
   create: { status: 'pending' },
   exchange: { status: 'pending' },
-  subscription: { status: 'pending' },
-  plan: { status: 'pending' },
 }
 
-const STEPS = ['Business', 'Admin', 'Subscription', 'Review']
+const STEPS = ['Business', 'Admin', 'Exchange', 'Review']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** Password policy (mirrors backend §5.3): min 8, ≥1 uppercase, ≥1 digit. */
@@ -79,7 +74,6 @@ export function CreateBusinessWizard({ onClose, onCreated }: ICreateBusinessModa
   const [adminEmailTouched, setAdminEmailTouched] = useState(false)
   const [toggles, setToggles] = useState<IRegisterToggles>({
     registerExchange: true,
-    registerSubscription: true,
   })
   const [stepError, setStepError] = useState('')
 
@@ -88,24 +82,6 @@ export function CreateBusinessWizard({ onClose, onCreated }: ICreateBusinessModa
   const [results, setResults] = useState<IRunResults>(INIT_RESULTS)
   const [createdTenantId, setCreatedTenantId] = useState<string | null>(null)
   const [creds, setCreds] = useState<ICreatedCredentials | null>(null)
-  const [subscriptionRegistered, setSubscriptionRegistered] = useState(false)
-  const [selectedPlanId, setSelectedPlanId] = useState('')
-
-  const plansQuery = useQuery({
-    queryKey: ['siteadmin', 'tenant-subscription-plans', createdTenantId],
-    queryFn: () => getTenantSubscriptionPlans(createdTenantId as string),
-    enabled: !!createdTenantId && subscriptionRegistered,
-  })
-
-  const assignPlan = useMutation({
-    mutationFn: (planId: string) => changeTenantSubscriptionPlan(createdTenantId as string, planId),
-    onMutate: () => setResults(r => ({ ...r, plan: { status: 'running' } })),
-    onSuccess: () => {
-      setResults(r => ({ ...r, plan: { status: 'success' } }))
-      qc.invalidateQueries({ queryKey: ['siteadmin', 'tenants'] })
-    },
-    onError: e => setResults(r => ({ ...r, plan: { status: 'failed', message: errMsg(e) } })),
-  })
 
   function onBusinessEmailChange(email: string) {
     setForm(f => ({ ...f, email, adminEmail: adminEmailTouched ? f.adminEmail : email }))
@@ -181,25 +157,15 @@ export function CreateBusinessWizard({ onClose, onCreated }: ICreateBusinessModa
       setResults(r => ({ ...r, exchange: { status: 'skipped' } }))
     }
 
-    if (toggles.registerSubscription) {
-      setResults(r => ({ ...r, subscription: { status: 'running' } }))
-      try {
-        await registerTenantWithSubscription(tenantId)
-        setResults(r => ({ ...r, subscription: { status: 'success' } }))
-        setSubscriptionRegistered(true)
-      } catch (e) {
-        setResults(r => ({ ...r, subscription: { status: 'failed', message: errMsg(e) } }))
-      }
-    } else {
-      setResults(r => ({ ...r, subscription: { status: 'skipped' } }))
-    }
+    // Subscription registration is intentionally NOT run here — a business is only
+    // registered on the Subscription server manually (Actions → Subscription).
 
     qc.invalidateQueries({ queryKey: ['siteadmin', 'tenants'] })
     setRunning(false)
   }
 
   const footer = hasRun ? (
-    <Button size="sm" onClick={finish} disabled={running || assignPlan.isPending}>
+    <Button size="sm" onClick={finish} disabled={running}>
       Done
     </Button>
   ) : (
@@ -270,19 +236,7 @@ export function CreateBusinessWizard({ onClose, onCreated }: ICreateBusinessModa
           <SubscriptionExchangeStep toggles={toggles} setToggles={setToggles} disabled={running} />
         )}
         {step === 4 && (
-          <ReviewRunStep
-            form={form}
-            toggles={toggles}
-            results={results}
-            hasRun={hasRun}
-            canAssignPlan={subscriptionRegistered}
-            plans={plansQuery.data ?? []}
-            plansLoading={plansQuery.isLoading}
-            selectedPlanId={selectedPlanId}
-            onSelectPlan={setSelectedPlanId}
-            onAssignPlan={() => assignPlan.mutate(selectedPlanId)}
-            assigningPlan={assignPlan.isPending}
-          />
+          <ReviewRunStep form={form} toggles={toggles} results={results} hasRun={hasRun} />
         )}
 
         {stepError && (

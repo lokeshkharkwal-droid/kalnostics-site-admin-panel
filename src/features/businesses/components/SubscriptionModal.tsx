@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Modal, Button, Badge, Spinner } from '@/shared/ui'
 import {
@@ -8,32 +7,76 @@ import {
   getTenantSubscriptionPlans,
   getTenantSubscriptionStatus,
   registerTenantWithSubscription,
+  type IPlanFeature,
+  type ISubscriptionClientRecord,
+  type ISubscriptionCurrentPlan,
 } from '../services/businesses.api'
 
-/** The subset of the subscription client record we display. */
-interface SubscriptionRecord {
-  code?: string
-  plan?: { title?: string; slug?: string } | false
+/** Build a single-line address from the client-record parts (mirrors EzHealthTrack). */
+function formatAddress(r: ISubscriptionClientRecord): string {
+  const parts: string[] = []
+  for (const p of [r.address, r.address_2, r.city, r.country]) {
+    if (p) parts.push(p)
+  }
+  if (r.postcode) parts.push(`Pin: ${r.postcode}`)
+  return parts.join(', ')
+}
+
+/** A short human date (or '—'). */
+function fdt(value?: string | null): string {
+  if (!value) return '—'
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('en-IN')
+}
+
+/** The feature codes listed on a plan / current-plan `features_json`. */
+function featureChips(features?: IPlanFeature[]) {
+  const codes = (features ?? []).map(f => f.feature).filter(Boolean)
+  if (codes.length === 0) return <span className="text-sm text-notion-faint">—</span>
+  return (
+    <div className="flex flex-wrap gap-1">
+      {codes.map(c => (
+        <span key={c} className="rounded border border-notion-line2 bg-notion-bg px-1.5 py-0.5 text-xs text-notion-sub">
+          {c}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** One label/value row in the info tables. */
+function InfoRow({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div className="flex gap-3 text-sm">
+      <span className="w-32 shrink-0 text-notion-faint">{label}</span>
+      <span className="min-w-0 break-words text-notion-text">{value || '—'}</span>
+    </div>
+  )
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs font-semibold uppercase tracking-wide text-notion-sub">{children}</p>
 }
 
 /**
- * Business Subscription modal — shows whether a tenant is registered as a client
- * on the external Subscription server, lets a SiteAdmin register it (`/clients`)
- * and assign / change its plan (`/orders`). Mirrors the Exchange modal and reuses
- * the SiteAdmin `/subscription-*` tenant endpoints.
+ * Business Subscription modal (SiteAdmin) — a React port of the legacy EzHealthTrack
+ * `businessSubscription` screen. For a business registered on the Subscription
+ * server it shows its Business Information, its current plan (plan info + included
+ * features) and the Change Plan workflow (pick a plan → assign → refresh). A
+ * business is registered here manually with the Register button — never
+ * automatically on create.
  */
 export function SubscriptionModal({ tenantId, name, onClose }: { tenantId: string; name: string; onClose: () => void }) {
   const qc = useQueryClient()
-  const [selectedPlanId, setSelectedPlanId] = useState('')
 
   const statusQuery = useQuery({
     queryKey: ['siteadmin', 'tenant-subscription-status', tenantId],
     queryFn: () => getTenantSubscriptionStatus(tenantId),
     enabled: !!tenantId,
   })
-  const isRegistered = !!statusQuery.data
-  const record = (statusQuery.data ?? null) as SubscriptionRecord | null
-  const currentPlan = record && record.plan ? record.plan : null
+  const record: ISubscriptionClientRecord | null = statusQuery.data ?? null
+  const isRegistered = !!record
+  const currentPlan: ISubscriptionCurrentPlan | null = record && record.plan ? record.plan : null
 
   const plansQuery = useQuery({
     queryKey: ['siteadmin', 'tenant-subscription-plans', tenantId],
@@ -49,13 +92,18 @@ export function SubscriptionModal({ tenantId, name, onClose }: { tenantId: strin
     },
   })
 
+  // Assign / change plan — mirrors EzHealthTrack: pick a plan, POST it (→ /orders),
+  // then re-fetch the client record so the Current Plan block updates in place.
   const assignMutation = useMutation({
     mutationFn: (planId: string) => changeTenantSubscriptionPlan(tenantId, planId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['siteadmin', 'tenant-subscription-status', tenantId] })
+      qc.invalidateQueries({ queryKey: ['siteadmin', 'tenant-subscription-plans', tenantId] })
       qc.invalidateQueries({ queryKey: ['siteadmin', 'tenants'] })
     },
   })
+  const assigningId = assignMutation.isPending ? assignMutation.variables : null
+  const plans = plansQuery.data ?? []
 
   return (
     <Modal
@@ -67,18 +115,21 @@ export function SubscriptionModal({ tenantId, name, onClose }: { tenantId: strin
           <Button variant="secondary" size="sm" onClick={onClose} disabled={registerMutation.isPending}>
             Close
           </Button>
-          <Button
-            size="sm"
-            loading={registerMutation.isPending}
-            disabled={isRegistered || statusQuery.isLoading}
-            onClick={() => registerMutation.mutate()}
-          >
-            {isRegistered ? 'Registered' : 'Register with Subscription'}
-          </Button>
+          {!isRegistered && (
+            <Button
+              size="sm"
+              loading={registerMutation.isPending}
+              disabled={statusQuery.isLoading}
+              onClick={() => registerMutation.mutate()}
+            >
+              Register with Subscription
+            </Button>
+          )}
         </>
       }
     >
       <div className="space-y-5">
+        {/* Header */}
         <div className="flex items-center justify-between">
           <div>
             <p className="font-medium text-notion-text">{name}</p>
@@ -93,55 +144,107 @@ export function SubscriptionModal({ tenantId, name, onClose }: { tenantId: strin
           )}
         </div>
 
+        {/* Not registered — manual registration prompt */}
         {!isRegistered && !statusQuery.isLoading && (
           <p className="rounded-md border border-notion-line2 bg-notion-bg px-3 py-2 text-sm text-notion-sub">
-            This business is not registered on the Subscription server. Register it so a plan and
-            bills can be managed. (The business must have a subscription id — i.e. a legacy or
-            exchange id.)
+            This business is not registered on the Subscription server. Register it so its business
+            details, plan and bills can be managed. (The business must have a subscription id — i.e. a
+            legacy or exchange id.)
           </p>
         )}
 
-        {isRegistered && (
-          <div className="space-y-3">
-            <div className="rounded-md border border-notion-line2 px-3 py-2 text-sm">
-              <span className="text-notion-faint">Current plan: </span>
-              <span className="text-notion-text">{currentPlan?.title ?? 'No plan assigned'}</span>
-            </div>
+        {isRegistered && record && (
+          <>
+            {/* 1 — Business Information (from the subscription client record) */}
+            <section className="space-y-2 rounded-md border border-notion-line2 px-4 py-3">
+              <SectionTitle>Business Information</SectionTitle>
+              <div className="space-y-1.5">
+                <InfoRow label="Business name" value={record.name} />
+                <InfoRow label="Business code" value={record.code} />
+                <InfoRow label="Address" value={formatAddress(record)} />
+                <InfoRow label="Contact person" value={record.contact_person} />
+                <InfoRow label="Email" value={record.contact_email} />
+                <InfoRow label="Phone" value={record.contact_phone} />
+              </div>
+            </section>
 
-            <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-notion-sub">Change plan</p>
+            {/* 2 — Current Plan */}
+            <section className="space-y-2 rounded-md border border-notion-line2 px-4 py-3">
+              <SectionTitle>Current Plan</SectionTitle>
+              {currentPlan ? (
+                <div className="space-y-1.5">
+                  <InfoRow label="Plan" value={currentPlan.title} />
+                  <InfoRow label="Plan code" value={currentPlan.slug} />
+                  <InfoRow label="Start date" value={fdt(currentPlan.start_date)} />
+                  <div className="flex gap-3 text-sm">
+                    <span className="w-32 shrink-0 text-notion-faint">Features</span>
+                    <div className="min-w-0">{featureChips(currentPlan.features_json)}</div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-notion-faint">No plan assigned yet. Assign one below.</p>
+              )}
+            </section>
+
+            {/* 3 — Change Plan */}
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <SectionTitle>Change Plan</SectionTitle>
+                {plansQuery.isFetching && <Spinner />}
+              </div>
               {plansQuery.isLoading ? (
-                <div className="flex justify-center py-3"><Spinner /></div>
-              ) : (plansQuery.data ?? []).length === 0 ? (
+                <div className="flex justify-center py-4"><Spinner /></div>
+              ) : plans.length === 0 ? (
                 <p className="text-sm text-notion-faint">No plans available on the subscription server.</p>
               ) : (
-                <div className="flex items-center gap-2">
-                  <select
-                    value={selectedPlanId}
-                    onChange={e => setSelectedPlanId(e.target.value)}
-                    disabled={assignMutation.isPending}
-                    className="h-9 flex-1 rounded-md border border-notion-line2 bg-white px-3 text-sm text-notion-text focus:outline-none focus:ring-2 focus:ring-notion-blue"
-                  >
-                    <option value="">Select a plan…</option>
-                    {(plansQuery.data ?? []).map(p => (
-                      <option key={String(p.id)} value={String(p.id)}>
-                        {p.title ?? p.slug ?? `Plan ${p.id}`}
-                        {p.price != null ? ` — ${p.price}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    size="sm"
-                    loading={assignMutation.isPending}
-                    disabled={!selectedPlanId}
-                    onClick={() => assignMutation.mutate(selectedPlanId)}
-                  >
-                    Assign
-                  </Button>
+                <div className="space-y-2">
+                  {plans.map(p => {
+                    const planId = String(p.id)
+                    // The current plan is a ClientPlan snapshot whose slug carries a
+                    // suffix (e.g. `kalnostic-standard-3`), so match the template plan
+                    // by title (with a slug fallback) rather than by slug/id.
+                    const isCurrent =
+                      (!!currentPlan?.title && currentPlan.title === p.title) ||
+                      (!!currentPlan?.slug && currentPlan.slug === p.slug)
+                    return (
+                      <div
+                        key={planId}
+                        className="flex items-start justify-between gap-3 rounded-md border border-notion-line2 px-3 py-2.5"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-notion-text">{p.title ?? p.slug ?? `Plan ${planId}`}</p>
+                            {isCurrent && <Badge variant="success">Current</Badge>}
+                          </div>
+                          <p className="text-xs text-notion-faint">
+                            {[
+                              p.price != null ? `Price: ${p.currency ?? ''}${p.price}` : null,
+                              p.discount_percentage != null && Number(p.discount_percentage) > 0
+                                ? `Discount: ${p.discount_percentage}%`
+                                : null,
+                              p.total_price != null ? `Total: ${p.currency ?? ''}${p.total_price}` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || '—'}
+                          </p>
+                          {featureChips(p.features_json)}
+                        </div>
+                        <Button
+                          size="sm"
+                          variant={isCurrent ? 'secondary' : 'primary'}
+                          disabled={isCurrent || assignMutation.isPending}
+                          loading={assigningId === planId}
+                          onClick={() => assignMutation.mutate(planId)}
+                        >
+                          {isCurrent ? 'Current plan' : 'Assign plan'}
+                        </Button>
+                      </div>
+                    )
+                  })}
                 </div>
               )}
-            </div>
-          </div>
+            </section>
+          </>
         )}
       </div>
     </Modal>

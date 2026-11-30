@@ -170,6 +170,16 @@ export function BusinessesPage() {
                 { label: 'Settings', onClick: () => setModal({ tenantId: t.id, kind: 'settings' }) },
                 { label: 'Exchange', onClick: () => setModal({ tenantId: t.id, kind: 'exchange' }) },
                 { label: 'Subscription', onClick: () => setModal({ tenantId: t.id, kind: 'subscription' }) },
+                {
+                  label: 'Report',
+                  onClick: () => router.push(`/businesses/${t.id}/report`),
+                  // The report is subscription-usage data — only meaningful once the
+                  // business is registered on the Subscription server.
+                  disabled: !t.subscriptionRegisteredAt,
+                  title: t.subscriptionRegisteredAt
+                    ? undefined
+                    : 'Register this business on the Subscription server first (Actions → Subscription).',
+                },
                 t.subscriptionStatus === 'suspended'
                   ? { label: 'Reactivate', onClick: () => setConfirm({ id: t.id, name: t.name, action: 'reactivate' }) }
                   : { label: 'Suspend', variant: 'danger', onClick: () => setConfirm({ id: t.id, name: t.name, action: 'suspend' }) },

@@ -39,10 +39,10 @@ function ToggleRow({
 export function SubscriptionExchangeStep({ toggles, setToggles, disabled }: Props) {
   return (
     <div className="space-y-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-notion-sub">Subscription &amp; Exchange</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-notion-sub">Exchange</p>
       <p className="text-sm text-notion-sub">
-        After the business is created it can be registered on the external servers. These run
-        best-effort — if a server is unreachable the business is still created and the failed
+        After the business is created it can be registered on the Exchange server. This runs
+        best-effort — if the server is unreachable the business is still created and the failed
         step is reported on the next screen.
       </p>
       <ToggleRow
@@ -52,13 +52,11 @@ export function SubscriptionExchangeStep({ toggles, setToggles, disabled }: Prop
         onChange={v => setToggles(t => ({ ...t, registerExchange: v }))}
         disabled={disabled}
       />
-      <ToggleRow
-        title="Register on Subscription server"
-        description="Registers the subscription client so a plan and bills can be managed. A plan can be assigned on the next screen."
-        checked={toggles.registerSubscription}
-        onChange={v => setToggles(t => ({ ...t, registerSubscription: v }))}
-        disabled={disabled}
-      />
+      <p className="rounded-md border border-notion-line2 bg-notion-bg px-3 py-2 text-xs text-notion-faint">
+        Subscription registration is done <span className="font-medium text-notion-sub">manually</span> later,
+        via Actions → Subscription on the businesses list — a business is never auto-registered on the
+        Subscription server.
+      </p>
     </div>
   )
 }

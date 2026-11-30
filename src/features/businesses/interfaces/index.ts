@@ -152,10 +152,14 @@ export interface ICreateBusinessModalProps {
   onCreated: (creds: ICreatedCredentials) => void
 }
 
-/** Which external registrations the wizard runs after creating the business. */
+/**
+ * Which external registrations the wizard runs after creating the business.
+ * NOTE: subscription registration is intentionally NOT here — a business is only
+ * ever registered on the Subscription server manually, via the Subscription
+ * action on the businesses list (never automatically on create).
+ */
 export interface IRegisterToggles {
   registerExchange: boolean
-  registerSubscription: boolean
 }
 
 /** Status of one step in the wizard's sequential registration run. */
@@ -166,8 +170,8 @@ export interface IRunStep {
   message?: string
 }
 
-/** The four steps the wizard's run reports on. */
-export type IRunStepKey = 'create' | 'exchange' | 'subscription' | 'plan'
+/** The steps the wizard's run reports on. */
+export type IRunStepKey = 'create' | 'exchange'
 
 export type IRunResults = Record<IRunStepKey, IRunStep>
 
