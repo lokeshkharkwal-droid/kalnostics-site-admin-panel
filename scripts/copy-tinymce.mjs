@@ -21,5 +21,9 @@ try {
 }
 
 await rm(dest, { recursive: true, force: true })
-await cp(src, dest, { recursive: true })
+// `dereference: true` is required under pnpm: `node_modules/tinymce` is a
+// symlink into the pnpm store, and without this `cp` tries to re-create that
+// symlink at the destination — which fails with EPERM on Windows (symlinks
+// need Admin/Developer Mode). Dereferencing copies the real files instead.
+await cp(src, dest, { recursive: true, dereference: true })
 console.log('[copy-tinymce] copied node_modules/tinymce -> public/tinymce')
