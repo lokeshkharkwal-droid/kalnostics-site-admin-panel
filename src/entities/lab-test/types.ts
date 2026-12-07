@@ -137,6 +137,8 @@ export interface LabTestWriteDto {
   clinicalTags?: string[]
   samplePriorityType?: SamplePriority
   isEnableCms?: boolean
+  /** CR-04: a Provisional Report may be released for this test (default off; copied to tenants with the template) */
+  allowProvisionalReport?: boolean
   priceMsrp?: number
   priceMaximum?: number
   priceMinimum?: number
@@ -216,6 +218,8 @@ export interface LabTestEntity {
   clinicalTags: string[]
   samplePriorityType: SamplePriority
   isEnableCms: boolean
+  /** CR-04: a Provisional Report may be released for this test (default off; copied to tenants with the template) */
+  allowProvisionalReport: boolean
   priceMsrp: number
   priceMaximum: number
   priceMinimum: number
@@ -436,6 +440,8 @@ export interface LabTestFlagsRow {
   testName: string
   isHideInOrderScreen: boolean
   isEnableCms: boolean
+  /** CR-04: a Provisional Report may be released for this test (default off; copied to tenants with the template) */
+  allowProvisionalReport: boolean
   isPreferenceTest: boolean
   isActive: boolean
 }
