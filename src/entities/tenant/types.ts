@@ -7,6 +7,8 @@ export interface Tenant {
   phone: string | null
   subscriptionStatus: string
   subscriptionPlanId: string | null
+  /** When set, the business is registered as a client on the Subscription server. */
+  subscriptionRegisteredAt: string | null
   isActive: boolean
   createdAt: string
 }
