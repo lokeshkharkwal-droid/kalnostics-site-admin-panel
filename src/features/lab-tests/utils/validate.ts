@@ -1,6 +1,16 @@
 import type { LabTest } from '../interfaces'
 import { validateAgeRestriction } from './ageRestriction'
 import { ABNORMAL_FLAG_STYLES, allowsHighLow } from './abnormalFlag'
+import { NOTE_MAX_LENGTH, noteTooLongText } from '@/shared/utils'
+
+/** The Notes fields, labelled as the form shows them. */
+const NOTE_FIELDS: ReadonlyArray<{ key: 'usefulFor' | 'interpretation' | 'limitations' | 'remarks' | 'references'; label: string }> = [
+  { key: 'usefulFor', label: 'Useful For' },
+  { key: 'interpretation', label: 'Interpretation of Results' },
+  { key: 'limitations', label: 'Limitations' },
+  { key: 'remarks', label: 'Remarks' },
+  { key: 'references', label: 'References' },
+]
 
 const num = (s: string): number | null => {
   const t = s.trim()
@@ -64,6 +74,12 @@ export function validateLabTest(t: LabTest): string | null {
   // Reference values.
   for (const rv of t.referenceValues) {
     if (!rv.displayRange.trim()) return 'Every reference value needs a Display of Reference Value'
+  }
+
+  // Notes: each is held to the shared length limit (the backend's `@RichTextNote` rule, same message).
+  for (const { key, label } of NOTE_FIELDS) {
+    const length = (t[key] ?? '').length
+    if (length > NOTE_MAX_LENGTH) return noteTooLongText(label, length)
   }
 
   return null

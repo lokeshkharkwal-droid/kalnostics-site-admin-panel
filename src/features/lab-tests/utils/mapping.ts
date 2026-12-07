@@ -223,11 +223,13 @@ export function toWriteDto(t: LabTest): LabTestWriteDto {
     maxAgeValue: t.ageRestriction ? numOrUndef(t.maxAge) : undefined,
     maxAgeUnit: t.ageRestriction ? AGE_UNIT[t.maxAgeUnit] : undefined,
     isActive: t.testStatus === 'Active',
-    usefulFor: trimOrUndef(t.usefulFor),
-    interpretationOfResults: trimOrUndef(t.interpretation),
-    limitations: trimOrUndef(t.limitations),
-    remarks: trimOrUndef(t.remarks),
-    references: trimOrUndef(t.references),
+    // A blank note is sent as null, never left out: the backend update only changes the fields it receives, so an
+    // omitted note would keep its old text and could never be cleared.
+    usefulFor: trimOrUndef(t.usefulFor) ?? null,
+    interpretationOfResults: trimOrUndef(t.interpretation) ?? null,
+    limitations: trimOrUndef(t.limitations) ?? null,
+    remarks: trimOrUndef(t.remarks) ?? null,
+    references: trimOrUndef(t.references) ?? null,
     samples: t.samples.length ? t.samples.map(sampleToDto) : undefined,
     resultParams: t.results.length ? t.results.map((r, i) => resultToDto(r, t, i + 1)) : undefined,
   })
