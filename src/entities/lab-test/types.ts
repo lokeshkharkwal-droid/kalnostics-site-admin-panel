@@ -229,11 +229,12 @@ export interface LabTestWriteDto {
   maxAgeValue?: number | null
   maxAgeUnit?: AgeUnit | null
   isActive?: boolean
-  usefulFor?: string
-  interpretationOfResults?: string
-  limitations?: string
-  remarks?: string
-  references?: string
+  /** Notes (rich-text HTML). `null` clears a note on update — an omitted field keeps the old text. */
+  usefulFor?: string | null
+  interpretationOfResults?: string | null
+  limitations?: string | null
+  remarks?: string | null
+  references?: string | null
   samples?: LabTestSampleDto[]
   resultParams?: LabTestResultParamDto[]
 }
