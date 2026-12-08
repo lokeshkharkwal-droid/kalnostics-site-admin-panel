@@ -4,10 +4,14 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import { cn } from '@/shared/utils'
 import { Button, Input } from '@/shared/ui'
 import type { LabTest, SampleItem } from '../../interfaces'
-import { CONTAINERS, SAMPLE_TYPES, opts } from '../../utils/constants'
+import { CONTAINERS, SAMPLE_TYPES, SAMPLE_TYPE_OPTIONS, opts } from '../../utils/constants'
 import { Modal } from '../Modal'
 import { SelectField, TextArea, YesNoField } from '../controls'
 import { PencilIcon, PlusIcon, StarIcon, TrashIcon } from '../icons'
+
+/** The option list plus the saved value when it is not on the list (e.g. an older template), so it shows instead of a blank field. */
+const withCurrent = (list: readonly string[], current: string): string[] =>
+  current && !list.includes(current) ? [current, ...list] : [...list]
 
 /* ─── Sample Section ─── */
 export function SampleSection({ data, setData }: { data: LabTest; setData: Dispatch<SetStateAction<LabTest>> }) {
@@ -85,7 +89,7 @@ export function SampleSection({ data, setData }: { data: LabTest; setData: Dispa
         >
           <div className="grid grid-cols-2 gap-3">
             <SelectField label="Sample Name" value={form.sampleName} onChange={handleSampleNameChange} options={opts(SAMPLE_TYPES)} placeholder="Select…" />
-            <Input label="Sample Type" value={form.sampleType} onChange={e => setForm(p => ({ ...p, sampleType: e.target.value }))} />
+            <SelectField label="Sample Type" value={form.sampleType} onChange={v => setForm(p => ({ ...p, sampleType: v }))} options={opts(withCurrent(SAMPLE_TYPE_OPTIONS, form.sampleType))} placeholder="Select…" />
             <SelectField label="Container Type" value={form.containerType} onChange={v => setForm(p => ({ ...p, containerType: v }))} options={opts(CONTAINERS)} placeholder="Select…" />
             <Input label="Sample Size" value={form.sampleSize} onChange={e => setForm(p => ({ ...p, sampleSize: e.target.value }))} />
             <Input label="Collection Method" value={form.collectionMethod} onChange={e => setForm(p => ({ ...p, collectionMethod: e.target.value }))} />

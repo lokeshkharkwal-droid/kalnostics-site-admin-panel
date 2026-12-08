@@ -33,6 +33,7 @@ export function BasicDetailsSection({ data, set }: { data: LabTest; set: (f: key
         </div>
         <SelectField label="Sample Priority Type" value={data.samplePriorityType} onChange={v => set('samplePriorityType', v)} options={opts(SAMPLE_PRIORITIES)} />
         <YesNoField label="Enable CMS" value={data.enable} onChange={x => set('enable', x)} />
+        <YesNoField label="Allow Provisional Report" value={data.allowProvisionalReport} onChange={x => set('allowProvisionalReport', x)} />
       </div>
 
       <div className="grid grid-cols-3 gap-4 pt-1">
