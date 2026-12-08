@@ -66,7 +66,10 @@ export interface ResultItem {
 
 export interface ReferenceRangeItem {
   id: string
+  /** The parameter's display name (kept in step with the result row; see `@/shared/utils/parameter-link`). */
   parameter: string
+  /** The result row's id: the link that survives a rename (an item without one falls back to the name). */
+  parameterId?: string
   method: string
   unit: string
   gender: string
@@ -84,7 +87,10 @@ export interface ReferenceRangeItem {
 
 export interface ReferenceValueItem {
   id: string
+  /** See `ReferenceRangeItem.parameter`. */
   parameter: string
+  /** See `ReferenceRangeItem.parameterId`. */
+  parameterId?: string
   method: string
   gender: string
   ageFrom: string

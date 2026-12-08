@@ -20,10 +20,12 @@ interface Props {
   /** The form's test (the copy target). */
   data: LabTest
   setData: Dispatch<SetStateAction<LabTest>>
+  /** The saved test being edited: left out of the test picker (a test can't copy from itself). */
+  excludeTestId?: string
 }
 
 /**
- * "Copy Result" (Add New Test form → Results): pick another lab test template, choose some or all of its result
+ * "Copy Result" (Add / Edit Test form → Results): pick another lab test template, choose some or all of its result
  * groups, and copy them into the form, with their parameters' reference ranges and reference values. The copy lands
  * in the form's draft only (editable, saved with the test); the source test is only read.
  */
@@ -33,7 +35,7 @@ export function CopyResultsDialog({ open, ...rest }: Props) {
   return <CopyResultsBody {...rest} />
 }
 
-function CopyResultsBody({ data, setData, onClose }: Omit<Props, 'open'>) {
+function CopyResultsBody({ data, setData, excludeTestId, onClose }: Omit<Props, 'open'>) {
   const [test, setTest] = useState<SelectOption | null>(null)
   /** Groups the user un-ticked. Every other copyable group is selected, so a freshly picked test starts on All Groups. */
   const [excluded, setExcluded] = useState<Set<string>>(new Set())
@@ -113,8 +115,11 @@ function CopyResultsBody({ data, setData, onClose }: Omit<Props, 'open'>) {
           <PaginatedSelect
             value={test}
             onChange={opt => { setTest(opt); setExcluded(new Set()) }}
-            queryKey={['siteadmin', 'lab-tests', 'copy-result-options']}
-            fetchPage={({ page, search, pageSize }) => searchLabTestOptions({ page, search, limit: pageSize })}
+            queryKey={['siteadmin', 'lab-tests', 'copy-result-options', excludeTestId ?? '']}
+            fetchPage={async ({ page, search, pageSize }) => {
+              const res = await searchLabTestOptions({ page, search, limit: pageSize })
+              return excludeTestId ? { ...res, data: res.data.filter(o => o.id !== excludeTestId) } : res
+            }}
             placeholder="Search and select test…"
             emptyText="No lab tests"
           />

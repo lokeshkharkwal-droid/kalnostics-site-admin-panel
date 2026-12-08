@@ -1,7 +1,8 @@
-import type { LabTest } from '../interfaces'
+import type { LabTest, ReferenceRangeItem } from '../interfaces'
 import { validateAgeRestriction } from './ageRestriction'
 import { ABNORMAL_FLAG_STYLES, allowsHighLow } from './abnormalFlag'
-import { NOTE_MAX_LENGTH, noteTooLongText } from '@/shared/utils'
+import { NOTE_MAX_LENGTH, noteTooLongText, validateAgeBounds, validateFormula, type FormulaParam } from '@/shared/utils'
+import { RANGE_CONFLICT_MESSAGE, findDuplicateDefaults, findMissingDefaults, findRangeConflict, validateRangeBounds } from './referenceRangeOverlap'
 
 /** The Notes fields, labelled as the form shows them. */
 const NOTE_FIELDS: ReadonlyArray<{ key: 'usefulFor' | 'interpretation' | 'limitations' | 'remarks' | 'references'; label: string }> = [
@@ -28,10 +29,12 @@ export function validateLabTest(t: LabTest): string | null {
   if (!t.testName.trim()) return 'Test Name is required'
   if (!t.testCode.trim()) return 'Test Code is required'
 
-  // Price ladder: minimum ≤ maximum ≤ MSRP (only checked where values are set).
-  if (t.priceMax > 0 && t.priceMin > t.priceMax) return 'Price Minimum cannot exceed Price Maximum'
-  if (t.priceMSRP > 0 && t.priceMax > t.priceMSRP) return 'Price Maximum cannot exceed Price MSRP'
-  if (t.priceMSRP > 0 && t.priceMin > t.priceMSRP) return 'Price Minimum cannot exceed Price MSRP'
+  // A lab test must carry at least one sample (the backend rejects it otherwise).
+  if (t.samples.length === 0) return 'Add at least one sample before saving this test'
+
+  // Price ladder: minimum ≤ maximum ≤ MSRP — the backend's rule (`assertCoreInvariants`), where a blank price is 0.
+  if (t.priceMax > t.priceMSRP) return 'Price Maximum cannot exceed Price MSRP'
+  if (t.priceMin > t.priceMax) return 'Price Minimum cannot exceed Price Maximum'
 
   // Repeat interval restriction needs a value + unit.
   if (t.repeatIntervalRestriction) {
@@ -45,7 +48,11 @@ export function validateLabTest(t: LabTest): string | null {
   const ageError = validateAgeRestriction(t)
   if (ageError) return ageError
 
-  // Result parameters.
+  // Result parameters. Formulas are checked as the backend does (syntax, self-reference, unknown codes, cycles),
+  // against every parameter of the test with its own formula, so a cycle across two parameters is caught too.
+  const formulaParams: FormulaParam[] = t.results
+    .filter(r => r.parameterCode.trim())
+    .map(r => ({ code: r.parameterCode.trim(), isCalculated: !!r.calculationFormula.trim(), formula: r.calculationFormula.trim() || null }))
   for (const r of t.results) {
     if (!r.parameterName.trim()) return 'Every result parameter needs a Parameter Name'
     // Abnormal Flag Logic is optional: blank is valid for every result type; a non-blank label must be a known style.
@@ -57,23 +64,27 @@ export function validateLabTest(t: LabTest): string | null {
     if (r.parameterType === 'Calculated' && !r.calculationFormula.trim()) {
       return `Calculated parameter "${r.parameterName}" needs a Calculation Formula`
     }
+    const formulaError = validateFormula(r.calculationFormula, r.parameterCode.trim(), formulaParams)
+    if (formulaError) return `Parameter "${r.parameterName}": ${formulaError}`
   }
 
-  // Reference range bounds.
-  for (const rr of t.referenceRanges) {
-    const lo = num(rr.lowerLimit), hi = num(rr.upperLimit)
-    const cMin = num(rr.criticalMin), cMax = num(rr.criticalMax)
-    const aFrom = num(rr.ageFrom), aTo = num(rr.ageTo)
-    const who = rr.parameter ? ` (${rr.parameter})` : ''
-    if (lo !== null && hi !== null && lo > hi) return `Reference range${who}: Lower Limit cannot exceed Upper Limit`
-    if (cMin !== null && lo !== null && cMin > lo) return `Reference range${who}: Critical Min cannot exceed Lower Limit`
-    if (cMax !== null && hi !== null && cMax < hi) return `Reference range${who}: Critical Max cannot be below Upper Limit`
-    if (aFrom !== null && aTo !== null && aFrom > aTo) return `Reference range${who}: Age From cannot exceed Age To`
+  // Reference ranges: each row's own limits and age band, then no row conflicting with another.
+  for (const [i, rr] of t.referenceRanges.entries()) {
+    const rowError = validateReferenceRange(rr, t.referenceRanges)
+    if (rowError) return `Reference range ${i + 1}${rr.parameter ? ` (${rr.parameter})` : ''}: ${rowError}`
   }
+  // The Default rule (backend `assertAdapterDefaultsPresent`, applied to templates too): every
+  // (parameter, method, unit, gender, age band) group of 2+ ranges carries exactly one Default.
+  const missingDefaults = findMissingDefaults(t.referenceRanges)
+  if (missingDefaults.length) return `Mark a Default range for: ${missingDefaults.join('; ')}`
+  const duplicateDefaults = findDuplicateDefaults(t.referenceRanges)
+  if (duplicateDefaults.length) return `Only one Default range is allowed for: ${duplicateDefaults.join('; ')}`
 
   // Reference values.
-  for (const rv of t.referenceValues) {
+  for (const [i, rv] of t.referenceValues.entries()) {
     if (!rv.displayRange.trim()) return 'Every reference value needs a Display of Reference Value'
+    const ageError = validateAgeBounds(rv)
+    if (ageError) return `Reference value ${i + 1}${rv.parameter ? ` (${rv.parameter})` : ''}: ${ageError}`
   }
 
   // Notes: each is held to the shared length limit (the backend's `@RichTextNote` rule, same message).
@@ -83,4 +94,26 @@ export function validateLabTest(t: LabTest): string | null {
   }
 
   return null
+}
+
+/**
+ * One reference range's own checks (the same rules the backend applies on save): Lower ≤ Upper,
+ * Critical Min ≤ Lower, Critical Max ≥ Upper, a valid age band (compared on the calendar, so
+ * '15 Days to 1 Year' is valid), and no duplicate / overlap with another range of the same parameter.
+ * Used by "Save Range" and by the test's Save.
+ *
+ * @param rr  the range being checked
+ * @param all every range of the test (the row itself is skipped by id)
+ * @returns an error message, or null when the range is valid
+ */
+export function validateReferenceRange(rr: ReferenceRangeItem, all: ReferenceRangeItem[]): string | null {
+  const lo = num(rr.lowerLimit), hi = num(rr.upperLimit)
+  const cMin = num(rr.criticalMin), cMax = num(rr.criticalMax)
+  if (lo !== null && hi !== null && lo > hi) return 'Lower Limit cannot exceed Upper Limit'
+  if (cMin !== null && lo !== null && cMin > lo) return 'Critical Min cannot exceed Lower Limit'
+  if (cMax !== null && hi !== null && cMax < hi) return 'Critical Max cannot be below Upper Limit'
+  const boundsError = validateRangeBounds(rr)
+  if (boundsError) return boundsError
+  const conflict = findRangeConflict(rr, all, rr.id)
+  return conflict ? RANGE_CONFLICT_MESSAGE[conflict] : null
 }

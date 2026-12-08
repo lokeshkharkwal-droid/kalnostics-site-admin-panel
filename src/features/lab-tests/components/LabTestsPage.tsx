@@ -47,9 +47,14 @@ export function LabTestsPage() {
   const invalidate = () => qc.invalidateQueries({ queryKey: QK })
 
   const saveMut = useMutation({
-    mutationFn: ({ test, isCreate }: { test: LabTest; isCreate: boolean }) =>
+    mutationFn: ({ test, isCreate }: { test: LabTest; isCreate: boolean; closeAfter: boolean }) =>
       isCreate ? createLabTest(toWriteDto(test)) : updateLabTest(test.id, toWriteDto(test)),
-    onSuccess: () => { invalidate(); setForm(null) },
+    onSuccess: (saved, { closeAfter }) => {
+      invalidate()
+      // "Save & Close" closes. "Save" keeps the form open on the SAVED test (as Edit), so the next Save
+      // updates it instead of creating the same test again.
+      setForm(closeAfter ? null : { test: fromEntity(saved), isCreate: false })
+    },
   })
 
   const toggleMut = useMutation({
@@ -144,10 +149,12 @@ export function LabTestsPage() {
       {/* Add / Edit form */}
       {form && (
         <LabTestFormModal
+          // A new key after "Save" remounts the form with the saved test (its server ids and values).
+          key={form.test.id}
           test={form.test}
           isCreate={form.isCreate}
           saving={saveMut.isPending}
-          onSave={t => saveMut.mutate({ test: t, isCreate: form.isCreate })}
+          onSave={(t, closeAfter) => saveMut.mutate({ test: t, isCreate: form.isCreate, closeAfter })}
           onClose={() => setForm(null)}
         />
       )}

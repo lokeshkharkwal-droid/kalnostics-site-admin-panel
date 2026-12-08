@@ -93,6 +93,8 @@ export interface LabTestReferenceRangeDto {
   criticalMin?: number
   criticalMax?: number
   displayOfReferenceRange?: string
+  /** The Default range of its (method, unit, gender, age band) group: a group of 2+ ranges needs exactly one. */
+  isDefault?: boolean
   /** Position in the test's whole Reference Range list (1-based), set by drag-to-reorder. */
   sortOrder?: number
 }
@@ -150,6 +152,8 @@ export interface LabTestResultParamDto {
 }
 
 export interface LabTestSampleDto {
+  /** Free text, max 100 characters (the picker offers the standard sample names). */
+  sampleName?: string
   sampleType?: string
   containerType?: ContainerType
   sampleSize?: string
@@ -170,14 +174,16 @@ export interface LabTestSampleDto {
  * templates, so the Site Admin form never collects or sends them.
  */
 export interface LabTestWriteDto {
+  /* On update the backend changes only the fields it receives: `null` clears a nullable field, an omitted field
+     keeps its old value. So the form sends `null` for a field the user emptied (see mapping.ts `toWriteDto`). */
   testName: string
-  testDisplayName?: string
+  testDisplayName?: string | null
   testCode: string
-  aka?: string
+  aka?: string | null
   processMethod?: ProcessMethod
-  approvalWorkflow?: ApprovalWorkflow
-  icdCode?: string
-  loincCode?: string
+  approvalWorkflow?: ApprovalWorkflow | null
+  icdCode?: string | null
+  loincCode?: string | null
   clinicalTags?: string[]
   samplePriorityType?: SamplePriority
   isEnableCms?: boolean
@@ -192,35 +198,35 @@ export interface LabTestWriteDto {
   discountCapPct?: number
   isAllowPriceOverride?: boolean
   isAllowDiscounts?: boolean
-  tatMinValue?: number
-  tatMinUnit?: TatUnit
-  tatMaxValue?: number
-  tatMaxUnit?: TatUnit
+  tatMinValue?: number | null
+  tatMinUnit?: TatUnit | null
+  tatMaxValue?: number | null
+  tatMaxUnit?: TatUnit | null
   scheduleDays?: DayOfWeek[]
-  scheduleFrom?: string
-  scheduleTo?: string
-  processingTimeFrom?: string
-  processingTimeTo?: string
-  procTimeMinValue?: number
-  procTimeMinUnit?: TatUnit
-  procTimeMaxValue?: number
-  procTimeMaxUnit?: TatUnit
-  approvalTimeFrom?: string
-  approvalTimeTo?: string
-  reportingTimeFrom?: string
-  reportingTimeTo?: string
-  approvalDurationMinValue?: number
-  approvalDurationMinUnit?: TatUnit
-  approvalDurationMaxValue?: number
-  approvalDurationMaxUnit?: TatUnit
+  scheduleFrom?: string | null
+  scheduleTo?: string | null
+  processingTimeFrom?: string | null
+  processingTimeTo?: string | null
+  procTimeMinValue?: number | null
+  procTimeMinUnit?: TatUnit | null
+  procTimeMaxValue?: number | null
+  procTimeMaxUnit?: TatUnit | null
+  approvalTimeFrom?: string | null
+  approvalTimeTo?: string | null
+  reportingTimeFrom?: string | null
+  reportingTimeTo?: string | null
+  approvalDurationMinValue?: number | null
+  approvalDurationMinUnit?: TatUnit | null
+  approvalDurationMaxValue?: number | null
+  approvalDurationMaxUnit?: TatUnit | null
   isHideInOrderScreen?: boolean
   isPreferenceTest?: boolean
   isOutsource?: boolean
   isBillOnlyTest?: boolean
   isSampleFlow?: boolean
   isRepeatIntervalRestriction?: boolean
-  repeatIntervalValue?: number
-  repeatIntervalUnit?: RepeatIntervalUnit
+  repeatIntervalValue?: number | null
+  repeatIntervalUnit?: RepeatIntervalUnit | null
   isOverrideAllowed?: boolean
   /** Age Restriction: when true all four bounds are required (min ≤ max); false = no age limit. */
   isAgeRestricted?: boolean
@@ -323,6 +329,8 @@ export interface LabTestEntity {
 
 export interface LabTestSampleEntity {
   id: string
+  /** The sample's name (free text, usually one of the standard sample names). */
+  sampleName?: string | null
   sampleType: string | null
   containerType: ContainerType | null
   sampleSize: string | null
@@ -382,6 +390,8 @@ export interface LabTestReferenceRangeEntity {
   criticalMin: string | number | null
   criticalMax: string | number | null
   displayOfReferenceRange: string | null
+  /** The Default range of its (method, unit, gender, age band) group. */
+  isDefault?: boolean
   /** Drag-to-reorder position (0 = never reordered). Absent on an older backend. */
   sortOrder?: number
 }

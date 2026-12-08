@@ -1,12 +1,10 @@
 'use client'
 
-import { cn } from '@/shared/utils'
 import { ActionMenu, AutosuggestInput, DataTable, Input, type Column } from '@/shared/ui'
 import type { ResultItem } from '../../../interfaces'
 import { NO_ABNORMAL_FLAG_LABEL, abnormalFlagOptionsFor, flagLabelForResultType } from '../../../utils/abnormalFlag'
-import { PARAMETER_TYPES, RESULT_TYPES, opts } from '../../../utils/constants'
+import { PARAMETER_TYPES, RESULT_ROUNDINGS, RESULT_TYPES, opts } from '../../../utils/constants'
 import { SelectField } from '../../controls'
-import { StarIcon } from '../../icons'
 import type { ConfigPanelKey } from './ParameterConfigPanel'
 
 export const TOGGLEABLE_COLUMNS = [
@@ -30,14 +28,13 @@ function stop(e: React.SyntheticEvent) { e.stopPropagation() }
 
 export function ParametersTable({
   rows, visibleColumnKeys, methodSuggestions,
-  onUpdateRow, onDeleteRow, onMakeDefault, onExpand, onOpenSubpanel, onReorder,
+  onUpdateRow, onDeleteRow, onExpand, onOpenSubpanel, onReorder,
 }: {
   rows: ResultItem[]
   visibleColumnKeys: Set<ToggleableColumnKey>
   methodSuggestions: string[]
   onUpdateRow: (id: string, patch: Partial<ResultItem>) => void
   onDeleteRow: (id: string) => void
-  onMakeDefault: (id: string) => void
   onExpand: (id: string) => void
   onOpenSubpanel: (id: string, key: ConfigPanelKey) => void
   /** Drag-to-reorder: move the row at `from` to `to` (its place is saved as the parameter's sortOrder). */
@@ -51,16 +48,7 @@ export function ParametersTable({
       minWidth: 60,
       resizable: false,
       truncate: false,
-      cell: (row, index) => (
-        <button
-          type="button"
-          title={row.isDefault ? 'Default parameter' : 'Set as default'}
-          onClick={e => { stop(e); onMakeDefault(row.id) }}
-          className={cn('flex items-center gap-1 text-xs', row.isDefault ? 'text-notion-blue' : 'text-notion-faint hover:text-notion-sub')}
-        >
-          <StarIcon className="h-3.5 w-3.5" /> {index + 1}
-        </button>
-      ),
+      cell: (_row, index) => <span className="text-xs text-notion-sub">{index + 1}</span>,
     },
   ]
 
@@ -136,7 +124,14 @@ export function ParametersTable({
     id: 'resultRounding', header: 'Result Rounding Type', width: 190, truncate: false,
     cell: row => (
       <div onClick={stop}>
-        <Input placeholder="e.g. 2 Decimal" value={row.resultRounding} onChange={e => onUpdateRow(row.id, { resultRounding: e.target.value })} />
+        {/* A fixed list: free text that matched no rounding type used to be dropped on save without a word. A saved
+            value that is not on the list (e.g. "Nearest Integer") is still offered so it shows. */}
+        <SelectField
+          value={row.resultRounding}
+          onChange={v => onUpdateRow(row.id, { resultRounding: v })}
+          options={opts(row.resultRounding && !RESULT_ROUNDINGS.includes(row.resultRounding) ? [row.resultRounding, ...RESULT_ROUNDINGS] : RESULT_ROUNDINGS)}
+          placeholder="Not set"
+        />
       </div>
     ),
   })
