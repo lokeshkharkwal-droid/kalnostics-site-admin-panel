@@ -109,6 +109,7 @@ export interface LabTest {
   loincCode: string
   samplePriorityType: string
   enable: boolean
+  allowProvisionalReport: boolean
   repeatIntervalRestriction: boolean
   intervalDuration: string
   intervalUnit: string

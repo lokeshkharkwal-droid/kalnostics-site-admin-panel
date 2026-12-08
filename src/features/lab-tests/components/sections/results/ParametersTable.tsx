@@ -15,11 +15,11 @@ export const TOGGLEABLE_COLUMNS = [
   { key: 'method', label: 'Method' },
   { key: 'reportingUnit', label: 'Reporting Unit' },
   { key: 'resultType', label: 'Result Type' },
-  { key: 'abnormalFlagLogic', label: 'Abnormal Flag Logic' },
   { key: 'parameterType', label: 'Parameter Type' },
   { key: 'nabl', label: 'NABL' },
   { key: 'cap', label: 'CAP' },
   { key: 'resultRounding', label: 'Result Rounding Type' },
+  { key: 'abnormalFlagLogic', label: 'Abnormal Flag Logic' },
 ] as const
 export type ToggleableColumnKey = typeof TOGGLEABLE_COLUMNS[number]['key']
 
@@ -108,14 +108,6 @@ export function ParametersTable({
       </div>
     ),
   })
-  if (visibleColumnKeys.has('abnormalFlagLogic')) columns.push({
-    id: 'abnormalFlagLogic', header: 'Abnormal Flag Logic', width: 240, truncate: false,
-    cell: row => (
-      <div onClick={stop}>
-        <SelectField value={row.abnormalFlagLogic} onChange={v => onUpdateRow(row.id, { abnormalFlagLogic: v })} options={abnormalFlagOptionsFor(row.resultType)} placeholder={NO_ABNORMAL_FLAG_LABEL} />
-      </div>
-    ),
-  })
   if (visibleColumnKeys.has('parameterType')) columns.push({
     id: 'parameterType', header: 'Parameter Type', width: 150, truncate: false,
     cell: row => (
@@ -148,6 +140,14 @@ export function ParametersTable({
       </div>
     ),
   })
+  if (visibleColumnKeys.has('abnormalFlagLogic')) columns.push({
+    id: 'abnormalFlagLogic', header: 'Abnormal Flag Logic', width: 240, truncate: false,
+    cell: row => (
+      <div onClick={stop}>
+        <SelectField value={row.abnormalFlagLogic} onChange={v => onUpdateRow(row.id, { abnormalFlagLogic: v })} options={abnormalFlagOptionsFor(row.resultType)} placeholder={NO_ABNORMAL_FLAG_LABEL} />
+      </div>
+    ),
+  })
 
   return (
     <DataTable<ResultItem>
@@ -161,10 +161,13 @@ export function ParametersTable({
       actions={row => (
         <ActionMenu
           items={[
-            { label: 'Configure Reflex Tests', onClick: () => onOpenSubpanel(row.id, 'reflexTest') },
-            { label: 'Configure Calculation Formula', onClick: () => onOpenSubpanel(row.id, 'calculationFormula') },
-            { label: 'Configure Allowable Units', onClick: () => onOpenSubpanel(row.id, 'allowableUnits') },
-            { label: 'Configure Notes', onClick: () => onOpenSubpanel(row.id, 'notes') },
+            { label: 'Reflex Test', onClick: () => onOpenSubpanel(row.id, 'reflexTest') },
+            { label: 'Calculation Formula', onClick: () => onOpenSubpanel(row.id, 'calculationFormula') },
+            { label: 'Result Suggestion', onClick: () => onOpenSubpanel(row.id, 'resultSuggestions') },
+            { label: 'Default Value', onClick: () => onOpenSubpanel(row.id, 'defaultValue') },
+            { label: 'Overall Result', onClick: () => onOpenSubpanel(row.id, 'overallResult') },
+            { label: 'Allowable Units', onClick: () => onOpenSubpanel(row.id, 'allowableUnits') },
+            { label: 'Notes', onClick: () => onOpenSubpanel(row.id, 'notes') },
             { label: 'Delete Parameter', variant: 'danger', onClick: () => onDeleteRow(row.id) },
           ]}
         />

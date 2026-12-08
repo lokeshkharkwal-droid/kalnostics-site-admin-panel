@@ -110,6 +110,7 @@ const VIEW_COLUMNS: Record<LabTestListView, ViewColumn[]> = {
     COL_NAME,
     { header: 'Hide in Order', cell: (r) => yesNo((r as LabTestFlagsRow).isHideInOrderScreen) },
     { header: 'CMS Enabled', cell: (r) => yesNo((r as LabTestFlagsRow).isEnableCms) },
+    { header: 'Provisional Allowed', cell: (r) => yesNo((r as LabTestFlagsRow).allowProvisionalReport) },
     { header: 'Preference Test', cell: (r) => yesNo((r as LabTestFlagsRow).isPreferenceTest) },
     { header: 'Status', cell: (r) => <StatusBadge active={(r as LabTestFlagsRow).isActive} /> },
   ],

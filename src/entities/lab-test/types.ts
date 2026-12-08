@@ -16,8 +16,52 @@ export type TatUnit = 'MINUTES' | 'HOURS' | 'DAYS'
 export type DayOfWeek =
   | 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
 export type ContainerType =
-  | 'EDTA_TUBE_PURPLE_TOP' | 'PLAIN_TUBE_RED_TOP' | 'FLUORIDE_TUBE_GREY_TOP'
-  | 'URINE_CONTAINER' | 'STERILE_CONTAINER'
+  | 'EDTA_TUBE_PURPLE_TOP'
+  | 'PLAIN_TUBE_RED_TOP'
+  | 'SST_TUBE_YELLOW_TOP'
+  | 'CITRATE_TUBE_BLUE_TOP'
+  | 'FLUORIDE_TUBE_GREY_TOP'
+  | 'HEPARIN_TUBE_GREEN_TOP'
+  | 'URINE_CONTAINER'
+  | 'STOOL_CONTAINER'
+  | 'SWAB'
+  | 'STERILE_CONTAINER'
+  | 'OTHER'
+  | 'URINE_24H_CONTAINER_NO_PRESERVATIVE'
+  | 'URINE_24H_CONTAINER_ACETIC_ACID'
+  | 'URINE_24H_CONTAINER_HYDROCHLORIC_ACID'
+  | 'URINE_24H_CONTAINER_BORIC_ACID'
+  | 'URINE_24H_CONTAINER_DIAZOLIDINYL_UREA'
+  | 'URINE_24H_CONTAINER_SODIUM_CARBONATE'
+  | 'ANAEROBIC_TRANSPORT_VIAL'
+  | 'BLOOD_CULTURE_BOTTLE_AEROBIC'
+  | 'BLOOD_CULTURE_BOTTLE_ANAEROBIC'
+  | 'BLOOD_CULTURE_BOTTLE_PEDIATRIC'
+  | 'CLEAN_PAPER_ENVELOPE_PACKET'
+  | 'CULTURE_PLATE_BROTH_VIAL'
+  | 'GLASS_SLIDES_WITH_FIXATIVE_SLIDE_JAR'
+  | 'K2_K3_EDTA_TUBE_LAVENDER_TOP'
+  | 'LIQUID_BASED_CYTOLOGY_VIAL'
+  | 'LITHIUM_HEPARIN_TUBE_GREEN_TOP'
+  | 'PLAIN_CLOT_ACTIVATOR_TUBE_RED_TOP'
+  | 'PPT_PLASMA_PREP_TUBE_PEARL_WHITE_TOP'
+  | 'ROYAL_BLUE_TRACE_ELEMENT_TUBE'
+  | 'SST_TUBE_WITH_GEL_GOLD_TOP'
+  | 'SODIUM_CITRATE_TUBE_32PCT_LIGHT_BLUE_TOP'
+  | 'SODIUM_CITRATE_TUBE_38PCT_ESR_BLACK_TOP'
+  | 'SODIUM_FLUORIDE_OXALATE_TUBE_GREY_TOP'
+  | 'SODIUM_HEPARIN_TUBE_GREEN_TOP'
+  | 'STERILE_CONTAINER_NEUTRAL_BUFFERED_FORMALIN'
+  | 'STERILE_CONTAINER_GLUTARALDEHYDE'
+  | 'STERILE_CONTAINER_CARY_BLAIR_MEDIUM'
+  | 'STERILE_CONTAINER_MICHELS_ZEUS_MEDIUM'
+  | 'STERILE_CONTAINER_NORMAL_SALINE_FRESH'
+  | 'STERILE_DRY_SWAB_CONTAINER'
+  | 'STERILE_UNIVERSAL_WIDE_MOUTH_CONTAINER'
+  | 'SWEAT_COLLECTION_DEVICE_MACRODUCT'
+  | 'SWAB_TUBE_AMIES_STUART_MEDIUM'
+  | 'SWAB_TUBE_VIRAL_TRANSPORT_MEDIUM'
+  | 'WHATMAN_903_FILTER_PAPER_CARD'
 export type ResultType = 'QUANTITATIVE' | 'QUALITATIVE' | 'SEMI_QUANTITATIVE'
 export type ResultGroupLayout = 'TABULAR' | 'SEQUENTIAL'
 export type ParameterType = 'MEASURED' | 'CALCULATED'
@@ -137,6 +181,8 @@ export interface LabTestWriteDto {
   clinicalTags?: string[]
   samplePriorityType?: SamplePriority
   isEnableCms?: boolean
+  /** CR-04: a Provisional Report may be released for this test (default off; copied to tenants with the template) */
+  allowProvisionalReport?: boolean
   priceMsrp?: number
   priceMaximum?: number
   priceMinimum?: number
@@ -217,6 +263,8 @@ export interface LabTestEntity {
   clinicalTags: string[]
   samplePriorityType: SamplePriority
   isEnableCms: boolean
+  /** CR-04: a Provisional Report may be released for this test (default off; copied to tenants with the template) */
+  allowProvisionalReport: boolean
   priceMsrp: number
   priceMaximum: number
   priceMinimum: number
@@ -437,6 +485,8 @@ export interface LabTestFlagsRow {
   testName: string
   isHideInOrderScreen: boolean
   isEnableCms: boolean
+  /** CR-04: a Provisional Report may be released for this test (default off; copied to tenants with the template) */
+  allowProvisionalReport: boolean
   isPreferenceTest: boolean
   isActive: boolean
 }
