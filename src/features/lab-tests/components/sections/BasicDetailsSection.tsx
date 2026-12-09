@@ -25,7 +25,8 @@ export function BasicDetailsSection({ data, set }: { data: LabTest; set: (f: key
           <Input label="AKA (Also Known As)" value={data.aka} onChange={e => set('aka', e.target.value)} />
         </div>
         <SelectField label="Process Method" value={data.processMethod} onChange={v => set('processMethod', v)} options={opts(PROCESS_METHODS)} />
-        <SelectField label="Approval Workflow" value={data.approvalWorkflow} onChange={v => set('approvalWorkflow', v)} options={opts(APPROVAL_WORKFLOWS)} />
+        {/* The blank "Select…" choice is needed: without it a native select shows the first option while nothing is stored, and that option can never be picked. Blank = no workflow (cleared on save). */}
+        <SelectField label="Approval Workflow" value={data.approvalWorkflow} onChange={v => set('approvalWorkflow', v)} options={opts(APPROVAL_WORKFLOWS)} placeholder="Select…" />
         <Input label="ICD Code" value={data.icdCode} onChange={e => set('icdCode', e.target.value)} />
         <Input label="LOINC Code" value={data.loincCode} onChange={e => set('loincCode', e.target.value)} />
         <div className="col-span-2">

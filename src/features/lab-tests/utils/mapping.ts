@@ -5,6 +5,7 @@
    SITE_ADMIN templates carry no classification / mandatory / settings refs, so
    none are sent here — the backend nulls them regardless.
    ═══════════════════════════════════════════════════════════════════════ */
+import { belongsToParameter } from '@/shared/utils/parameter-link'
 import { flagLabelOf, flagValueOf } from './abnormalFlag'
 import { emptyTest } from './constants'
 import type { LabTest, ResultItem, SampleItem } from '../interfaces'
@@ -108,6 +109,13 @@ const trimOrUndef = (s: string | undefined | null): string | undefined => {
   const t = (s ?? '').trim()
   return t ? t : undefined
 }
+/** Trimmed text, or `null` when blank. For a nullable field: on update the backend changes only the fields it
+ *  receives, so an emptied field must be sent as `null` (an omitted one would keep its old value). */
+const trimOrNull = (s: string | undefined | null): string | null => trimOrUndef(s) ?? null
+/** A positive number, or `null` for 0 / blank (a value that is "not set", e.g. a TAT value). */
+const positiveOrNull = (n: number | null | undefined): number | null => (n ? n : null)
+/** A whole, non-negative amount (prices, discount cap). 0 is sent as 0, so a price can be set back to 0. */
+const wholeAmount = (n: number): number => Math.round(n) || 0
 /** Drop keys whose value is undefined (so we never send nulls for optional fields). */
 function prune<T extends object>(obj: T): T {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T
@@ -119,6 +127,7 @@ const slugCode = (name: string) => name.replace(/[^a-z0-9]/gi, '').toUpperCase()
 ═══════════════════════════════════════ */
 function sampleToDto(s: SampleItem): LabTestSampleDto {
   return prune({
+    sampleName: trimOrUndef(s.sampleName),
     sampleType: trimOrUndef(s.sampleType),
     containerType: CONTAINER[s.containerType],
     sampleSize: trimOrUndef(s.sampleSize),
@@ -139,9 +148,10 @@ function resultToDto(r: ResultItem, t: LabTest, sortOrder: number): LabTestResul
   // order set by drag-to-reorder, even across parameters, comes back exactly (see `bySortOrder`).
   const ranges = t.referenceRanges
     .map((x, i) => ({ x, sortOrder: i + 1 }))
-    .filter(({ x }) => x.parameter === r.parameterName)
+    .filter(({ x }) => belongsToParameter(x, r))
     .map(({ x, sortOrder }): LabTestReferenceRangeDto => prune({
       sortOrder,
+      isDefault: x.isDefault,
       method: trimOrUndef(x.method),
       unit: trimOrUndef(x.unit),
       gender: GENDER[x.gender],
@@ -157,7 +167,7 @@ function resultToDto(r: ResultItem, t: LabTest, sortOrder: number): LabTestResul
     }))
   const values = t.referenceValues
     .map((x, i) => ({ x, sortOrder: i + 1 }))
-    .filter(({ x }) => x.parameter === r.parameterName)
+    .filter(({ x }) => belongsToParameter(x, r))
     .map(({ x, sortOrder }): LabTestReferenceValueDto | null => {
       const text = trimOrUndef(x.displayRange)
       if (!text) return null // backend requires a non-empty normalValueText
@@ -208,58 +218,61 @@ function resultToDto(r: ResultItem, t: LabTest, sortOrder: number): LabTestResul
 
 /** Build the create/update payload from a UI LabTest. */
 export function toWriteDto(t: LabTest): LabTestWriteDto {
-  const tags = t.clinicalTags.split(',').map(s => s.trim()).filter(Boolean)
+  // Comma, semicolon or colon separate tags (same as the Business Admin form and the Excel import).
+  const tags = t.clinicalTags.split(/[,;:]/).map(s => s.trim()).filter(Boolean)
+  // Blank optional fields are sent as `null` (not left out) so that clearing one on Edit is saved; see trimOrNull.
   return prune({
     testName: t.testName.trim(),
-    testDisplayName: trimOrUndef(t.testDisplay),
+    testDisplayName: trimOrNull(t.testDisplay),
     testCode: t.testCode.trim(),
-    aka: trimOrUndef(t.aka),
+    aka: trimOrNull(t.aka),
     processMethod: PROCESS_METHOD[t.processMethod],
-    approvalWorkflow: APPROVAL_WORKFLOW[t.approvalWorkflow],
-    icdCode: trimOrUndef(t.icdCode),
-    loincCode: trimOrUndef(t.loincCode),
-    clinicalTags: tags.length ? tags : undefined,
+    approvalWorkflow: APPROVAL_WORKFLOW[t.approvalWorkflow] ?? null,
+    icdCode: trimOrNull(t.icdCode),
+    loincCode: trimOrNull(t.loincCode),
+    clinicalTags: tags,
     samplePriorityType: SAMPLE_PRIORITY[t.samplePriorityType],
     isEnableCms: t.enable,
     allowProvisionalReport: t.allowProvisionalReport,
-    priceMsrp: Math.round(t.priceMSRP) || undefined,
-    priceMaximum: Math.round(t.priceMax) || undefined,
-    priceMinimum: Math.round(t.priceMin) || undefined,
-    priceOriginal: Math.round(t.priceOriginal) || undefined,
-    franchisePrice: Math.round(t.franchisePrice) || undefined,
-    emergencyPrice: Math.round(t.emergencyPrice) || undefined,
-    discountCapPct: Math.round(t.discountCap) || undefined,
+    priceMsrp: wholeAmount(t.priceMSRP),
+    priceMaximum: wholeAmount(t.priceMax),
+    priceMinimum: wholeAmount(t.priceMin),
+    priceOriginal: wholeAmount(t.priceOriginal),
+    franchisePrice: wholeAmount(t.franchisePrice),
+    emergencyPrice: wholeAmount(t.emergencyPrice),
+    discountCapPct: wholeAmount(t.discountCap),
     isAllowPriceOverride: t.allowPriceOverride,
     isAllowDiscounts: t.isAllowDiscounts,
-    tatMinValue: t.tatMin || undefined,
-    tatMinUnit: TAT_UNIT[t.tatMinUnit],
-    tatMaxValue: t.tatMax || undefined,
-    tatMaxUnit: TAT_UNIT[t.tatMaxUnit],
+    tatMinValue: positiveOrNull(t.tatMin),
+    tatMinUnit: TAT_UNIT[t.tatMinUnit] ?? null,
+    tatMaxValue: positiveOrNull(t.tatMax),
+    tatMaxUnit: TAT_UNIT[t.tatMaxUnit] ?? null,
     scheduleDays: t.scheduleDays.map(d => DAY[d]).filter(Boolean) as DayOfWeek[],
-    scheduleFrom: trimOrUndef(t.scheduleTimeFrom),
-    scheduleTo: trimOrUndef(t.scheduleTimeTo),
-    processingTimeFrom: trimOrUndef(t.processingTimeFrom),
-    processingTimeTo: trimOrUndef(t.processingTimeTo),
-    procTimeMinValue: t.procTimeMin || undefined,
-    procTimeMinUnit: TAT_UNIT[t.procTimeMinUnit],
-    procTimeMaxValue: t.procTimeMax || undefined,
-    procTimeMaxUnit: TAT_UNIT[t.procTimeMaxUnit],
-    approvalTimeFrom: trimOrUndef(t.approvalTimeFrom),
-    approvalTimeTo: trimOrUndef(t.approvalTimeTo),
-    reportingTimeFrom: trimOrUndef(t.reportingTimeFrom),
-    reportingTimeTo: trimOrUndef(t.reportingTimeTo),
-    approvalDurationMinValue: t.approvalTimeMin || undefined,
-    approvalDurationMinUnit: TAT_UNIT[t.approvalTimeMinUnit],
-    approvalDurationMaxValue: t.approvalTimeMax || undefined,
-    approvalDurationMaxUnit: TAT_UNIT[t.approvalTimeMaxUnit],
+    scheduleFrom: trimOrNull(t.scheduleTimeFrom),
+    scheduleTo: trimOrNull(t.scheduleTimeTo),
+    processingTimeFrom: trimOrNull(t.processingTimeFrom),
+    processingTimeTo: trimOrNull(t.processingTimeTo),
+    procTimeMinValue: positiveOrNull(t.procTimeMin),
+    procTimeMinUnit: TAT_UNIT[t.procTimeMinUnit] ?? null,
+    procTimeMaxValue: positiveOrNull(t.procTimeMax),
+    procTimeMaxUnit: TAT_UNIT[t.procTimeMaxUnit] ?? null,
+    approvalTimeFrom: trimOrNull(t.approvalTimeFrom),
+    approvalTimeTo: trimOrNull(t.approvalTimeTo),
+    reportingTimeFrom: trimOrNull(t.reportingTimeFrom),
+    reportingTimeTo: trimOrNull(t.reportingTimeTo),
+    approvalDurationMinValue: positiveOrNull(t.approvalTimeMin),
+    approvalDurationMinUnit: TAT_UNIT[t.approvalTimeMinUnit] ?? null,
+    approvalDurationMaxValue: positiveOrNull(t.approvalTimeMax),
+    approvalDurationMaxUnit: TAT_UNIT[t.approvalTimeMaxUnit] ?? null,
     isHideInOrderScreen: t.hideInOrderScreen,
     isPreferenceTest: t.preferredTest,
     isOutsource: t.outsource,
     isBillOnlyTest: t.billOnlyTest,
     isSampleFlow: t.sampleFlow,
     isRepeatIntervalRestriction: t.repeatIntervalRestriction,
-    repeatIntervalValue: t.repeatIntervalRestriction ? numOrUndef(t.intervalDuration) : undefined,
-    repeatIntervalUnit: t.repeatIntervalRestriction ? REPEAT_UNIT[t.intervalUnit] : undefined,
+    // Off clears the stored interval (the backend keeps it otherwise).
+    repeatIntervalValue: t.repeatIntervalRestriction ? numOrUndef(t.intervalDuration) : null,
+    repeatIntervalUnit: t.repeatIntervalRestriction ? REPEAT_UNIT[t.intervalUnit] : null,
     isOverrideAllowed: t.repeatIntervalRestriction ? t.intervalOverrideAllowed : undefined,
     // Age Restriction — bounds only when on; off makes the server clear them.
     isAgeRestricted: t.ageRestriction,
@@ -275,8 +288,9 @@ export function toWriteDto(t: LabTest): LabTestWriteDto {
     limitations: trimOrUndef(t.limitations) ?? null,
     remarks: trimOrUndef(t.remarks) ?? null,
     references: trimOrUndef(t.references) ?? null,
-    samples: t.samples.length ? t.samples.map(sampleToDto) : undefined,
-    resultParams: t.results.length ? t.results.map((r, i) => resultToDto(r, t, i + 1)) : undefined,
+    samples: t.samples.map(sampleToDto),
+    // Always sent, even empty: an omitted list keeps the stored parameters, so removing every result could not be saved.
+    resultParams: t.results.map((r, i) => resultToDto(r, t, i + 1)),
   })
 }
 
@@ -323,6 +337,7 @@ export function fromEntity(e: LabTestEntity): LabTest {
     .map(({ p, item: r }) => ({
       id: r.id,
       parameter: p.parameterName,
+      parameterId: p.id,
       method: r.method ?? '',
       unit: r.unit ?? '',
       gender: GENDER_R[r.gender] ?? 'All',
@@ -335,7 +350,7 @@ export function fromEntity(e: LabTestEntity): LabTest {
       criticalMin: r.criticalMin != null ? String(r.criticalMin) : '',
       criticalMax: r.criticalMax != null ? String(r.criticalMax) : '',
       displayRange: r.displayOfReferenceRange ?? '',
-      isDefault: false,
+      isDefault: r.isDefault ?? false,
     }))
   const referenceValues: LabTest['referenceValues'] = (e.resultParams ?? [])
     .flatMap(p => (p.referenceValues ?? []).map(item => ({ p, item })))
@@ -343,6 +358,7 @@ export function fromEntity(e: LabTestEntity): LabTest {
     .map(({ p, item: val }) => ({
       id: val.id,
       parameter: p.parameterName,
+      parameterId: p.id,
       method: val.method ?? '',
       gender: GENDER_R[val.gender] ?? 'All',
       ageFrom: String(val.ageFrom),
@@ -354,7 +370,7 @@ export function fromEntity(e: LabTestEntity): LabTest {
     }))
   const samples: LabTest['samples'] = (e.samples ?? []).map(s => ({
     id: s.id,
-    sampleName: '',
+    sampleName: s.sampleName ?? '',
     sampleType: s.sampleType ?? '',
     containerType: s.containerType ? CONTAINER_R[s.containerType] ?? '' : '',
     sampleSize: s.sampleSize ?? '',

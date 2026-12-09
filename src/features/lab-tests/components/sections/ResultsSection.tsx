@@ -39,11 +39,13 @@ function buildGroups(results: LabTest['results']): ResultGroup[] {
    sections/results/AddResultDialog.tsx). Group Settings / Icon Settings /
    Image Settings are intentionally omitted (tenant settings refs, not
    applicable to templates). */
-export function ResultsSection({ data, setData, allowCopy = false }: {
+export function ResultsSection({ data, setData, allowCopy = false, excludeTestId }: {
   data: LabTest
   setData: Dispatch<SetStateAction<LabTest>>
-  /** Show "Copy Result" (copy result groups, with their reference ranges and values, from another test). Add New Test only. */
+  /** Show "Copy Result" (copy result groups, with their reference ranges and values, from another test). Add and Edit Test. */
   allowCopy?: boolean
+  /** The saved test being edited: left out of Copy Result's test picker (a test can't copy from itself). */
+  excludeTestId?: string
 }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(false)
@@ -103,7 +105,7 @@ export function ResultsSection({ data, setData, allowCopy = false }: {
         setData={setData}
         editingGroupName={editingGroupName}
       />
-      {allowCopy && <CopyResultsDialog open={copyOpen} onClose={() => setCopyOpen(false)} data={data} setData={setData} />}
+      {allowCopy && <CopyResultsDialog open={copyOpen} onClose={() => setCopyOpen(false)} data={data} setData={setData} excludeTestId={excludeTestId} />}
     </div>
   )
 }

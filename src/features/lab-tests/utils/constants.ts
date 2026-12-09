@@ -217,6 +217,8 @@ export const SAMPLE_TYPE_OPTIONS = [
 ]
 export const RESULT_TYPES = ['Quantitative', 'Qualitative', 'Semi-quantitative']
 export const PARAMETER_TYPES = ['Measured', 'Calculated']
+/** Result Rounding Type choices: exactly the labels mapping.ts translates to the backend ResultRounding enum. */
+export const RESULT_ROUNDINGS = ['No Rounding', '1 Decimal', '2 Decimal', '3 Decimal', 'Whole Number']
 export const ENTRY_MODES = ['Manual', 'Instrument', 'Both']
 export const GROUP_LAYOUTS = ['Tabular Layout', 'Sequential Layout']
 export const GENDER_OPTIONS = ['All', 'Male', 'Female']
