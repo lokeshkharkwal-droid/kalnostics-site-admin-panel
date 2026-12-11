@@ -4,9 +4,11 @@
    shapes in features/lab-tests/utils/mapping.ts.
 
    In the Site Admin portal every lab test is a global SITE_ADMIN template:
-   `tenantId`, `branchId`, `masterDataId` and all classification refs are NULL
-   (the backend forces this — see SiteAdminLabTestController). So the write DTO
-   here intentionally omits Tenant / Branch / Master Data / classification ids.
+   `tenantId`, `branchId`, `masterDataId` and the mandatory-test refs are NULL
+   (the backend forces this — see SiteAdminLabTestController). Its Department /
+   Category / Sub Category reference the SITE_ADMIN department / category /
+   sub-category templates; the backend re-points them at the business's own rows
+   when a business imports the test.
    ═══════════════════════════════════════════════════════════════════════ */
 
 export type DataSource = 'TENANT' | 'SITE_ADMIN'
@@ -169,9 +171,9 @@ export interface LabTestSampleDto {
 }
 
 /**
- * Create/update payload for a SITE_ADMIN template. Classification ids, mandatory
- * scopes and settings refs are deliberately absent — the backend nulls them for
- * templates, so the Site Admin form never collects or sends them.
+ * Create/update payload for a SITE_ADMIN template. Mandatory scopes and settings
+ * refs are deliberately absent — the backend nulls them for templates, so the
+ * Site Admin form never collects or sends them.
  */
 export interface LabTestWriteDto {
   /* On update the backend changes only the fields it receives: `null` clears a nullable field, an omitted field
@@ -180,6 +182,10 @@ export interface LabTestWriteDto {
   testDisplayName?: string | null
   testCode: string
   aka?: string | null
+  /** SITE_ADMIN department / category / sub-category template ids (`null` clears on update). */
+  departmentId?: string | null
+  categoryId?: string | null
+  subCategoryId?: string | null
   processMethod?: ProcessMethod
   approvalWorkflow?: ApprovalWorkflow | null
   icdCode?: string | null
