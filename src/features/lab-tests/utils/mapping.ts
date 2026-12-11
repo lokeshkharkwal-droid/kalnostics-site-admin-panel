@@ -2,8 +2,11 @@
    Lab Test mapping: rich UI `LabTest` (string-based) ⇄ backend DTO/entity
    (enums, integer prices, HH:mm times, nested children).
 
-   SITE_ADMIN templates carry no classification / mandatory / settings refs, so
-   none are sent here — the backend nulls them regardless.
+   SITE_ADMIN templates carry no mandatory / settings refs, so none are sent
+   here — the backend nulls them regardless. Department / Category / Sub Category
+   are sent as SITE_ADMIN template ids (`null` when blank, so clearing one on Edit
+   is saved); their display names are not part of the entity and are resolved
+   separately (see services/classification.api.ts).
    ═══════════════════════════════════════════════════════════════════════ */
 import { belongsToParameter } from '@/shared/utils/parameter-link'
 import { flagLabelOf, flagValueOf } from './abnormalFlag'
@@ -226,6 +229,9 @@ export function toWriteDto(t: LabTest): LabTestWriteDto {
     testDisplayName: trimOrNull(t.testDisplay),
     testCode: t.testCode.trim(),
     aka: trimOrNull(t.aka),
+    departmentId: trimOrNull(t.departmentId),
+    categoryId: trimOrNull(t.categoryId),
+    subCategoryId: trimOrNull(t.subCategoryId),
     processMethod: PROCESS_METHOD[t.processMethod],
     approvalWorkflow: APPROVAL_WORKFLOW[t.approvalWorkflow] ?? null,
     icdCode: trimOrNull(t.icdCode),
@@ -392,6 +398,10 @@ export function fromEntity(e: LabTestEntity): LabTest {
     testDisplay: e.testDisplayName ?? '',
     testCode: e.testCode,
     aka: e.aka ?? '',
+    // Ids only — the names stay '' here and are filled in by resolveClassificationNames().
+    departmentId: e.departmentId ?? '',
+    categoryId: e.categoryId ?? '',
+    subCategoryId: e.subCategoryId ?? '',
     processMethod: PROCESS_METHOD_R[e.processMethod] ?? 'Single Step',
     approvalWorkflow: e.approvalWorkflow ? APPROVAL_WORKFLOW_R[e.approvalWorkflow] ?? '' : '',
     icdCode: e.icdCode ?? '',

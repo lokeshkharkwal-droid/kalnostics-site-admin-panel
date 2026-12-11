@@ -75,10 +75,12 @@ const VIEW_COLUMNS: Record<LabTestListView, ViewColumn[]> = {
     { header: 'Parameters', align: 'right', cell: (r) => fmtNum((r as LabTestDefaultRow).parametersCount) },
     { header: 'Status', cell: (r) => <StatusBadge active={(r as LabTestDefaultRow).isActive} /> },
   ],
-  // Department / Category / Subcategory columns dropped — always null for templates.
   BASIC_DETAILS: [
     COL_NAME, COL_CODE,
     { header: 'AKA', cell: (r) => (r as LabTestBasicDetailsRow).aka ?? '—' },
+    { header: 'Department', cell: (r) => (r as LabTestBasicDetailsRow).departmentName ?? '—' },
+    { header: 'Category', cell: (r) => (r as LabTestBasicDetailsRow).categoryName ?? '—' },
+    { header: 'Subcategory', cell: (r) => (r as LabTestBasicDetailsRow).subCategoryName ?? '—' },
     { header: 'Process', cell: (r) => fmtEnum((r as LabTestBasicDetailsRow).processMethod) },
     { header: 'Priority', cell: (r) => fmtEnum((r as LabTestBasicDetailsRow).samplePriorityType) },
     { header: 'ICD', cell: (r) => (r as LabTestBasicDetailsRow).icdCode ?? '—' },
@@ -116,6 +118,7 @@ const VIEW_COLUMNS: Record<LabTestListView, ViewColumn[]> = {
   ],
   SAMPLE: [
     COL_NAME, COL_CODE,
+    { header: 'Department', cell: (r) => (r as LabTestSampleViewRow).departmentName ?? '—' },
     { header: 'Status', cell: (r) => <StatusBadge active={(r as LabTestSampleViewRow).isActive} /> },
     { header: 'Samples', cell: (r) => (
       <StackList items={((r as LabTestSampleViewRow).samples ?? []).map(s =>
@@ -124,6 +127,7 @@ const VIEW_COLUMNS: Record<LabTestListView, ViewColumn[]> = {
   ],
   RESULTS: [
     COL_NAME, COL_CODE,
+    { header: 'Department', cell: (r) => (r as LabTestResultsRow).departmentName ?? '—' },
     { header: 'Status', cell: (r) => <StatusBadge active={(r as LabTestResultsRow).isActive} /> },
     { header: 'Parameters', cell: (r) => (
       <StackList items={((r as LabTestResultsRow).resultParams ?? []).map(p =>
@@ -154,6 +158,7 @@ const VIEW_COLUMNS: Record<LabTestListView, ViewColumn[]> = {
   ],
   OVERVIEW: [
     COL_NAME, COL_CODE,
+    { header: 'Department', cell: (r) => (r as LabTestOverviewRow).departmentName ?? '—' },
     { header: 'Max Value', align: 'right', cell: (r) => fmtPrice((r as LabTestOverviewRow).maxValue) },
     { header: 'Max TAT', cell: (r) => fmtTat((r as LabTestOverviewRow).tatMaxValue, (r as LabTestOverviewRow).tatMaxUnit) },
     { header: 'Samples', align: 'right', cell: (r) => fmtNum((r as LabTestOverviewRow).samplesCount) },

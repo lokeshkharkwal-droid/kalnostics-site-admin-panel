@@ -246,6 +246,7 @@ export const TEST_SECTIONS = [
 export const emptyTest = (): LabTest => ({
   id: `T-${Date.now()}`,
   testName: '', testDisplay: '', testCode: '', aka: '',
+  departmentId: '', department: '', categoryId: '', category: '', subCategoryId: '', subCategory: '',
   processMethod: 'Single Step', approvalWorkflow: '',
   hideInOrderScreen: false,
   clinicalTags: '', icdCode: '', loincCode: '',
