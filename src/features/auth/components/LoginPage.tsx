@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMutation } from '@tanstack/react-query'
 import { useSiteAdminAuthStore } from '@/store'
@@ -88,6 +89,15 @@ export function LoginPage() {
             <Button type="submit" size="lg" className="w-full" loading={loginMutation.isPending}>
               Sign in
             </Button>
+
+            <div className="text-center">
+              <Link
+                href="/forgot-password"
+                className="text-xs text-notion-blue hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
           </form>
         </div>
 
