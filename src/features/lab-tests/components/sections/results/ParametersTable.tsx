@@ -1,12 +1,10 @@
 'use client'
 
-import { cn } from '@/shared/utils'
 import { ActionMenu, AutosuggestInput, DataTable, Input, type Column } from '@/shared/ui'
 import type { ResultItem } from '../../../interfaces'
 import { NO_ABNORMAL_FLAG_LABEL, abnormalFlagOptionsFor, flagLabelForResultType } from '../../../utils/abnormalFlag'
-import { PARAMETER_TYPES, RESULT_TYPES, opts } from '../../../utils/constants'
+import { PARAMETER_TYPES, RESULT_ROUNDINGS, RESULT_TYPES, opts } from '../../../utils/constants'
 import { SelectField } from '../../controls'
-import { StarIcon } from '../../icons'
 import type { ConfigPanelKey } from './ParameterConfigPanel'
 
 export const TOGGLEABLE_COLUMNS = [
@@ -15,11 +13,11 @@ export const TOGGLEABLE_COLUMNS = [
   { key: 'method', label: 'Method' },
   { key: 'reportingUnit', label: 'Reporting Unit' },
   { key: 'resultType', label: 'Result Type' },
-  { key: 'abnormalFlagLogic', label: 'Abnormal Flag Logic' },
   { key: 'parameterType', label: 'Parameter Type' },
   { key: 'nabl', label: 'NABL' },
   { key: 'cap', label: 'CAP' },
   { key: 'resultRounding', label: 'Result Rounding Type' },
+  { key: 'abnormalFlagLogic', label: 'Abnormal Flag Logic' },
 ] as const
 export type ToggleableColumnKey = typeof TOGGLEABLE_COLUMNS[number]['key']
 
@@ -30,14 +28,13 @@ function stop(e: React.SyntheticEvent) { e.stopPropagation() }
 
 export function ParametersTable({
   rows, visibleColumnKeys, methodSuggestions,
-  onUpdateRow, onDeleteRow, onMakeDefault, onExpand, onOpenSubpanel, onReorder,
+  onUpdateRow, onDeleteRow, onExpand, onOpenSubpanel, onReorder,
 }: {
   rows: ResultItem[]
   visibleColumnKeys: Set<ToggleableColumnKey>
   methodSuggestions: string[]
   onUpdateRow: (id: string, patch: Partial<ResultItem>) => void
   onDeleteRow: (id: string) => void
-  onMakeDefault: (id: string) => void
   onExpand: (id: string) => void
   onOpenSubpanel: (id: string, key: ConfigPanelKey) => void
   /** Drag-to-reorder: move the row at `from` to `to` (its place is saved as the parameter's sortOrder). */
@@ -51,16 +48,7 @@ export function ParametersTable({
       minWidth: 60,
       resizable: false,
       truncate: false,
-      cell: (row, index) => (
-        <button
-          type="button"
-          title={row.isDefault ? 'Default parameter' : 'Set as default'}
-          onClick={e => { stop(e); onMakeDefault(row.id) }}
-          className={cn('flex items-center gap-1 text-xs', row.isDefault ? 'text-notion-blue' : 'text-notion-faint hover:text-notion-sub')}
-        >
-          <StarIcon className="h-3.5 w-3.5" /> {index + 1}
-        </button>
-      ),
+      cell: (_row, index) => <span className="text-xs text-notion-sub">{index + 1}</span>,
     },
   ]
 
@@ -108,14 +96,6 @@ export function ParametersTable({
       </div>
     ),
   })
-  if (visibleColumnKeys.has('abnormalFlagLogic')) columns.push({
-    id: 'abnormalFlagLogic', header: 'Abnormal Flag Logic', width: 240, truncate: false,
-    cell: row => (
-      <div onClick={stop}>
-        <SelectField value={row.abnormalFlagLogic} onChange={v => onUpdateRow(row.id, { abnormalFlagLogic: v })} options={abnormalFlagOptionsFor(row.resultType)} placeholder={NO_ABNORMAL_FLAG_LABEL} />
-      </div>
-    ),
-  })
   if (visibleColumnKeys.has('parameterType')) columns.push({
     id: 'parameterType', header: 'Parameter Type', width: 150, truncate: false,
     cell: row => (
@@ -144,7 +124,22 @@ export function ParametersTable({
     id: 'resultRounding', header: 'Result Rounding Type', width: 190, truncate: false,
     cell: row => (
       <div onClick={stop}>
-        <Input placeholder="e.g. 2 Decimal" value={row.resultRounding} onChange={e => onUpdateRow(row.id, { resultRounding: e.target.value })} />
+        {/* A fixed list: free text that matched no rounding type used to be dropped on save without a word. A saved
+            value that is not on the list (e.g. "Nearest Integer") is still offered so it shows. */}
+        <SelectField
+          value={row.resultRounding}
+          onChange={v => onUpdateRow(row.id, { resultRounding: v })}
+          options={opts(row.resultRounding && !RESULT_ROUNDINGS.includes(row.resultRounding) ? [row.resultRounding, ...RESULT_ROUNDINGS] : RESULT_ROUNDINGS)}
+          placeholder="Not set"
+        />
+      </div>
+    ),
+  })
+  if (visibleColumnKeys.has('abnormalFlagLogic')) columns.push({
+    id: 'abnormalFlagLogic', header: 'Abnormal Flag Logic', width: 240, truncate: false,
+    cell: row => (
+      <div onClick={stop}>
+        <SelectField value={row.abnormalFlagLogic} onChange={v => onUpdateRow(row.id, { abnormalFlagLogic: v })} options={abnormalFlagOptionsFor(row.resultType)} placeholder={NO_ABNORMAL_FLAG_LABEL} />
       </div>
     ),
   })
@@ -161,10 +156,13 @@ export function ParametersTable({
       actions={row => (
         <ActionMenu
           items={[
-            { label: 'Configure Reflex Tests', onClick: () => onOpenSubpanel(row.id, 'reflexTest') },
-            { label: 'Configure Calculation Formula', onClick: () => onOpenSubpanel(row.id, 'calculationFormula') },
-            { label: 'Configure Allowable Units', onClick: () => onOpenSubpanel(row.id, 'allowableUnits') },
-            { label: 'Configure Notes', onClick: () => onOpenSubpanel(row.id, 'notes') },
+            { label: 'Reflex Test', onClick: () => onOpenSubpanel(row.id, 'reflexTest') },
+            { label: 'Calculation Formula', onClick: () => onOpenSubpanel(row.id, 'calculationFormula') },
+            { label: 'Result Suggestion', onClick: () => onOpenSubpanel(row.id, 'resultSuggestions') },
+            { label: 'Default Value', onClick: () => onOpenSubpanel(row.id, 'defaultValue') },
+            { label: 'Overall Result', onClick: () => onOpenSubpanel(row.id, 'overallResult') },
+            { label: 'Allowable Units', onClick: () => onOpenSubpanel(row.id, 'allowableUnits') },
+            { label: 'Notes', onClick: () => onOpenSubpanel(row.id, 'notes') },
             { label: 'Delete Parameter', variant: 'danger', onClick: () => onDeleteRow(row.id) },
           ]}
         />

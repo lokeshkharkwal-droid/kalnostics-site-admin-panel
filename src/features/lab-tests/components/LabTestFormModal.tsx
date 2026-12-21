@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
+import { withSyncedParameterNames } from '@/shared/utils/parameter-link'
 import { Button } from '@/shared/ui'
 import type { LabTest } from '../interfaces'
 import { TEST_SECTIONS } from '../utils/constants'
@@ -29,20 +30,30 @@ export function LabTestFormModal({
   test: LabTest
   isCreate: boolean
   saving: boolean
-  onSave: (t: LabTest) => void
+  /** `closeAfter` false = "Save": the form stays open (and turns into Edit for a new test, see LabTestsPage). */
+  onSave: (t: LabTest, closeAfter: boolean) => void
   onClose: () => void
 }) {
-  const [data, setData] = useState<LabTest>({ ...test })
+  const [data, setDataRaw] = useState<LabTest>({ ...test })
+  // Every change passes through here, so renaming a parameter renames it on its reference ranges and values too
+  // (they are tied to it by id; the name on them is for display only). See `@/shared/utils/parameter-link`.
+  const setData: Dispatch<SetStateAction<LabTest>> = update =>
+    setDataRaw(prev => withSyncedParameterNames(typeof update === 'function' ? update(prev) : update))
   const [error, setError] = useState<string | null>(null)
 
   const set = (field: keyof LabTest, val: unknown) => setData(prev => ({ ...prev, [field]: val }))
   const scrollTo = (s: string) => document.getElementById(sectionId(s))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
-  const submit = () => {
+  const submit = (closeAfter: boolean) => {
     const err = validateLabTest(data)
-    if (err) { setError(err); return }
+    if (err) {
+      setError(err)
+      // The message sits under the last section; bring it into view (Save is also in the header).
+      requestAnimationFrame(() => document.getElementById('lab-test-form-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+      return
+    }
     setError(null)
-    onSave(data)
+    onSave(data, closeAfter)
   }
 
   return (
@@ -52,6 +63,8 @@ export function LabTestFormModal({
         <div className="flex shrink-0 items-center justify-between border-b border-notion-line px-6 py-3.5">
           <h2 className="text-sm font-semibold text-notion-text">{isCreate ? 'Add New Test' : 'Edit Test'}</h2>
           <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => submit(false)} loading={saving} disabled={saving}>Save</Button>
+            <Button size="sm" variant="secondary" onClick={() => submit(true)} disabled={saving}>Save &amp; Close</Button>
             <button onClick={onClose} className="text-notion-faint transition-colors hover:text-notion-sub" aria-label="Close">
               <CloseIcon />
             </button>
@@ -78,18 +91,18 @@ export function LabTestFormModal({
             <FormBlock id={sectionId('TAT')} title="TAT"><TATSection data={data} set={set} /></FormBlock>
             <FormBlock id={sectionId('Flags')} title="Flags"><FlagsSection data={data} set={set} /></FormBlock>
             <FormBlock id={sectionId('Sample')} title="Sample"><SampleSection data={data} setData={setData} /></FormBlock>
-            <FormBlock id={sectionId('Results')} title="Results"><ResultsSection data={data} setData={setData} allowCopy={isCreate} /></FormBlock>
+            <FormBlock id={sectionId('Results')} title="Results"><ResultsSection data={data} setData={setData} allowCopy excludeTestId={isCreate ? undefined : test.id} /></FormBlock>
             <FormBlock id={sectionId('Reference Range')} title="Reference Range"><ReferenceRangeSection data={data} setData={setData} /></FormBlock>
             <FormBlock id={sectionId('Reference Values')} title="Reference Values"><ReferenceValuesSection data={data} setData={setData} /></FormBlock>
             <FormBlock id={sectionId('Notes')} title="Notes"><NotesSection data={data} set={set} /></FormBlock>
 
             {error && (
-              <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-notion-red">{error}</p>
+              <p id="lab-test-form-error" role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-notion-red">{error}</p>
             )}
 
             <div className="flex justify-end gap-2 border-t border-notion-line pt-3 pb-2">
               <Button variant="secondary" onClick={onClose}>Cancel</Button>
-              <Button onClick={submit} loading={saving}>Save & Close</Button>
+              <Button onClick={() => submit(true)} loading={saving} disabled={saving}>Save & Close</Button>
             </div>
           </div>
         </div>

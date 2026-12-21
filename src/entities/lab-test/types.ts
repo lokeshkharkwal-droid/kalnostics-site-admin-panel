@@ -4,9 +4,11 @@
    shapes in features/lab-tests/utils/mapping.ts.
 
    In the Site Admin portal every lab test is a global SITE_ADMIN template:
-   `tenantId`, `branchId`, `masterDataId` and all classification refs are NULL
-   (the backend forces this — see SiteAdminLabTestController). So the write DTO
-   here intentionally omits Tenant / Branch / Master Data / classification ids.
+   `tenantId`, `branchId`, `masterDataId` and the mandatory-test refs are NULL
+   (the backend forces this — see SiteAdminLabTestController). Its Department /
+   Category / Sub Category reference the SITE_ADMIN department / category /
+   sub-category templates; the backend re-points them at the business's own rows
+   when a business imports the test.
    ═══════════════════════════════════════════════════════════════════════ */
 
 export type DataSource = 'TENANT' | 'SITE_ADMIN'
@@ -16,8 +18,52 @@ export type TatUnit = 'MINUTES' | 'HOURS' | 'DAYS'
 export type DayOfWeek =
   | 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
 export type ContainerType =
-  | 'EDTA_TUBE_PURPLE_TOP' | 'PLAIN_TUBE_RED_TOP' | 'FLUORIDE_TUBE_GREY_TOP'
-  | 'URINE_CONTAINER' | 'STERILE_CONTAINER'
+  | 'EDTA_TUBE_PURPLE_TOP'
+  | 'PLAIN_TUBE_RED_TOP'
+  | 'SST_TUBE_YELLOW_TOP'
+  | 'CITRATE_TUBE_BLUE_TOP'
+  | 'FLUORIDE_TUBE_GREY_TOP'
+  | 'HEPARIN_TUBE_GREEN_TOP'
+  | 'URINE_CONTAINER'
+  | 'STOOL_CONTAINER'
+  | 'SWAB'
+  | 'STERILE_CONTAINER'
+  | 'OTHER'
+  | 'URINE_24H_CONTAINER_NO_PRESERVATIVE'
+  | 'URINE_24H_CONTAINER_ACETIC_ACID'
+  | 'URINE_24H_CONTAINER_HYDROCHLORIC_ACID'
+  | 'URINE_24H_CONTAINER_BORIC_ACID'
+  | 'URINE_24H_CONTAINER_DIAZOLIDINYL_UREA'
+  | 'URINE_24H_CONTAINER_SODIUM_CARBONATE'
+  | 'ANAEROBIC_TRANSPORT_VIAL'
+  | 'BLOOD_CULTURE_BOTTLE_AEROBIC'
+  | 'BLOOD_CULTURE_BOTTLE_ANAEROBIC'
+  | 'BLOOD_CULTURE_BOTTLE_PEDIATRIC'
+  | 'CLEAN_PAPER_ENVELOPE_PACKET'
+  | 'CULTURE_PLATE_BROTH_VIAL'
+  | 'GLASS_SLIDES_WITH_FIXATIVE_SLIDE_JAR'
+  | 'K2_K3_EDTA_TUBE_LAVENDER_TOP'
+  | 'LIQUID_BASED_CYTOLOGY_VIAL'
+  | 'LITHIUM_HEPARIN_TUBE_GREEN_TOP'
+  | 'PLAIN_CLOT_ACTIVATOR_TUBE_RED_TOP'
+  | 'PPT_PLASMA_PREP_TUBE_PEARL_WHITE_TOP'
+  | 'ROYAL_BLUE_TRACE_ELEMENT_TUBE'
+  | 'SST_TUBE_WITH_GEL_GOLD_TOP'
+  | 'SODIUM_CITRATE_TUBE_32PCT_LIGHT_BLUE_TOP'
+  | 'SODIUM_CITRATE_TUBE_38PCT_ESR_BLACK_TOP'
+  | 'SODIUM_FLUORIDE_OXALATE_TUBE_GREY_TOP'
+  | 'SODIUM_HEPARIN_TUBE_GREEN_TOP'
+  | 'STERILE_CONTAINER_NEUTRAL_BUFFERED_FORMALIN'
+  | 'STERILE_CONTAINER_GLUTARALDEHYDE'
+  | 'STERILE_CONTAINER_CARY_BLAIR_MEDIUM'
+  | 'STERILE_CONTAINER_MICHELS_ZEUS_MEDIUM'
+  | 'STERILE_CONTAINER_NORMAL_SALINE_FRESH'
+  | 'STERILE_DRY_SWAB_CONTAINER'
+  | 'STERILE_UNIVERSAL_WIDE_MOUTH_CONTAINER'
+  | 'SWEAT_COLLECTION_DEVICE_MACRODUCT'
+  | 'SWAB_TUBE_AMIES_STUART_MEDIUM'
+  | 'SWAB_TUBE_VIRAL_TRANSPORT_MEDIUM'
+  | 'WHATMAN_903_FILTER_PAPER_CARD'
 export type ResultType = 'QUANTITATIVE' | 'QUALITATIVE' | 'SEMI_QUANTITATIVE'
 export type ResultGroupLayout = 'TABULAR' | 'SEQUENTIAL'
 export type ParameterType = 'MEASURED' | 'CALCULATED'
@@ -49,6 +95,8 @@ export interface LabTestReferenceRangeDto {
   criticalMin?: number
   criticalMax?: number
   displayOfReferenceRange?: string
+  /** The Default range of its (method, unit, gender, age band) group: a group of 2+ ranges needs exactly one. */
+  isDefault?: boolean
   /** Position in the test's whole Reference Range list (1-based), set by drag-to-reorder. */
   sortOrder?: number
 }
@@ -106,6 +154,8 @@ export interface LabTestResultParamDto {
 }
 
 export interface LabTestSampleDto {
+  /** Free text, max 100 characters (the picker offers the standard sample names). */
+  sampleName?: string
   sampleType?: string
   containerType?: ContainerType
   sampleSize?: string
@@ -121,22 +171,30 @@ export interface LabTestSampleDto {
 }
 
 /**
- * Create/update payload for a SITE_ADMIN template. Classification ids, mandatory
- * scopes and settings refs are deliberately absent — the backend nulls them for
- * templates, so the Site Admin form never collects or sends them.
+ * Create/update payload for a SITE_ADMIN template. Mandatory scopes and settings
+ * refs are deliberately absent — the backend nulls them for templates, so the
+ * Site Admin form never collects or sends them.
  */
 export interface LabTestWriteDto {
+  /* On update the backend changes only the fields it receives: `null` clears a nullable field, an omitted field
+     keeps its old value. So the form sends `null` for a field the user emptied (see mapping.ts `toWriteDto`). */
   testName: string
-  testDisplayName?: string
+  testDisplayName?: string | null
   testCode: string
-  aka?: string
+  aka?: string | null
+  /** SITE_ADMIN department / category / sub-category template ids (`null` clears on update). */
+  departmentId?: string | null
+  categoryId?: string | null
+  subCategoryId?: string | null
   processMethod?: ProcessMethod
-  approvalWorkflow?: ApprovalWorkflow
-  icdCode?: string
-  loincCode?: string
+  approvalWorkflow?: ApprovalWorkflow | null
+  icdCode?: string | null
+  loincCode?: string | null
   clinicalTags?: string[]
   samplePriorityType?: SamplePriority
   isEnableCms?: boolean
+  /** CR-04: a Provisional Report may be released for this test (default off; copied to tenants with the template) */
+  allowProvisionalReport?: boolean
   priceMsrp?: number
   priceMaximum?: number
   priceMinimum?: number
@@ -146,35 +204,35 @@ export interface LabTestWriteDto {
   discountCapPct?: number
   isAllowPriceOverride?: boolean
   isAllowDiscounts?: boolean
-  tatMinValue?: number
-  tatMinUnit?: TatUnit
-  tatMaxValue?: number
-  tatMaxUnit?: TatUnit
+  tatMinValue?: number | null
+  tatMinUnit?: TatUnit | null
+  tatMaxValue?: number | null
+  tatMaxUnit?: TatUnit | null
   scheduleDays?: DayOfWeek[]
-  scheduleFrom?: string
-  scheduleTo?: string
-  processingTimeFrom?: string
-  processingTimeTo?: string
-  procTimeMinValue?: number
-  procTimeMinUnit?: TatUnit
-  procTimeMaxValue?: number
-  procTimeMaxUnit?: TatUnit
-  approvalTimeFrom?: string
-  approvalTimeTo?: string
-  reportingTimeFrom?: string
-  reportingTimeTo?: string
-  approvalDurationMinValue?: number
-  approvalDurationMinUnit?: TatUnit
-  approvalDurationMaxValue?: number
-  approvalDurationMaxUnit?: TatUnit
+  scheduleFrom?: string | null
+  scheduleTo?: string | null
+  processingTimeFrom?: string | null
+  processingTimeTo?: string | null
+  procTimeMinValue?: number | null
+  procTimeMinUnit?: TatUnit | null
+  procTimeMaxValue?: number | null
+  procTimeMaxUnit?: TatUnit | null
+  approvalTimeFrom?: string | null
+  approvalTimeTo?: string | null
+  reportingTimeFrom?: string | null
+  reportingTimeTo?: string | null
+  approvalDurationMinValue?: number | null
+  approvalDurationMinUnit?: TatUnit | null
+  approvalDurationMaxValue?: number | null
+  approvalDurationMaxUnit?: TatUnit | null
   isHideInOrderScreen?: boolean
   isPreferenceTest?: boolean
   isOutsource?: boolean
   isBillOnlyTest?: boolean
   isSampleFlow?: boolean
   isRepeatIntervalRestriction?: boolean
-  repeatIntervalValue?: number
-  repeatIntervalUnit?: RepeatIntervalUnit
+  repeatIntervalValue?: number | null
+  repeatIntervalUnit?: RepeatIntervalUnit | null
   isOverrideAllowed?: boolean
   /** Age Restriction: when true all four bounds are required (min ≤ max); false = no age limit. */
   isAgeRestricted?: boolean
@@ -183,11 +241,12 @@ export interface LabTestWriteDto {
   maxAgeValue?: number | null
   maxAgeUnit?: AgeUnit | null
   isActive?: boolean
-  usefulFor?: string
-  interpretationOfResults?: string
-  limitations?: string
-  remarks?: string
-  references?: string
+  /** Notes (rich-text HTML). `null` clears a note on update — an omitted field keeps the old text. */
+  usefulFor?: string | null
+  interpretationOfResults?: string | null
+  limitations?: string | null
+  remarks?: string | null
+  references?: string | null
   samples?: LabTestSampleDto[]
   resultParams?: LabTestResultParamDto[]
 }
@@ -216,6 +275,8 @@ export interface LabTestEntity {
   clinicalTags: string[]
   samplePriorityType: SamplePriority
   isEnableCms: boolean
+  /** CR-04: a Provisional Report may be released for this test (default off; copied to tenants with the template) */
+  allowProvisionalReport: boolean
   priceMsrp: number
   priceMaximum: number
   priceMinimum: number
@@ -274,6 +335,8 @@ export interface LabTestEntity {
 
 export interface LabTestSampleEntity {
   id: string
+  /** The sample's name (free text, usually one of the standard sample names). */
+  sampleName?: string | null
   sampleType: string | null
   containerType: ContainerType | null
   sampleSize: string | null
@@ -333,6 +396,8 @@ export interface LabTestReferenceRangeEntity {
   criticalMin: string | number | null
   criticalMax: string | number | null
   displayOfReferenceRange: string | null
+  /** The Default range of its (method, unit, gender, age band) group. */
+  isDefault?: boolean
   /** Drag-to-reorder position (0 = never reordered). Absent on an older backend. */
   sortOrder?: number
 }
@@ -436,6 +501,8 @@ export interface LabTestFlagsRow {
   testName: string
   isHideInOrderScreen: boolean
   isEnableCms: boolean
+  /** CR-04: a Provisional Report may be released for this test (default off; copied to tenants with the template) */
+  allowProvisionalReport: boolean
   isPreferenceTest: boolean
   isActive: boolean
 }

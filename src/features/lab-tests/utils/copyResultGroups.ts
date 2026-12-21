@@ -1,13 +1,13 @@
+import { resultFor } from '@/shared/utils/parameter-link'
 import type { LabTest, ReferenceRangeItem, ReferenceValueItem, ResultItem } from '../interfaces'
 
 /**
- * "Copy Result" in the Add New Test form: copy whole result groups of another (saved) lab test template into the
+ * "Copy Result" in the Add / Edit Test form: copy whole result groups of another (saved) lab test template into the
  * test being filled in, together with every reference range and reference value of their parameters.
  *
- * Ported from the business FE (kaltros-fe `MasterData/utils/copyResultGroups.ts`). The difference here is that
- * reference ranges / values link to their parameter BY NAME (`parameter` === `parameterName`, see `mapping.ts`
- * `resultToDto`), so a parameter whose name OR code is already used in the target is skipped — copying it would
- * merge its ranges/values with the existing parameter's.
+ * Ported from the business FE (kaltros-fe `MasterData/utils/copyResultGroups.ts`). Reference ranges / values are
+ * tied to their parameter by id (`parameterId`, see `@/shared/utils/parameter-link`), so each copied range / value
+ * is re-tied to the NEW copy of its parameter, and a same-named parameter in the target cannot take it.
  *
  * Nothing here touches the source test. Every copied row is a NEW object with a NEW local id; the write DTO sends
  * no row ids, so the backend creates new rows on Save.
@@ -23,7 +23,7 @@ export interface CopyResultGroupsOutcome {
   copiedGroups: string[]
   /** Selected groups not copied because a group with the same label is already in the target. */
   skippedGroups: string[]
-  /** Parameters not copied because their name or code is already used in the target, as "Name (CODE)". */
+  /** Parameters not copied because their code is already used in the target, as "Name (CODE)". */
   skippedParameters: string[]
   /** Copied calculated parameters whose formula uses a code that is not in the resulting test. */
   unresolvedFormulaRefs: { parameter: string; refs: string[] }[]
@@ -68,9 +68,10 @@ export const extractFormulaRefs = (formula: string): string[] =>
  * Copy the result groups `groupKeys` of `source` into `target`.
  *
  * - A selected group whose label is already in `target` is skipped as a whole (`skippedGroups`).
- * - A parameter whose name or code is already used (in `target`, or by a parameter copied before it) is skipped
- *   together with its ranges and values (`skippedParameters`).
- * - Only the ranges and values of the copied parameters are copied, in their source order, each keeping every value.
+ * - A parameter whose code is already used (in `target`, or by a parameter copied before it) is skipped together
+ *   with its ranges and values (`skippedParameters`): the backend allows a code only once per test.
+ * - Only the ranges and values of the copied parameters are copied, in their source order, each keeping every value
+ *   (Default mark included) and pointing at the new parameter.
  * - `source` and `target` are never changed; `next` holds new arrays.
  */
 export function copyResultGroups(
@@ -82,14 +83,13 @@ export function copyResultGroups(
   const wanted = new Set(groupKeys)
   const targetGroups = existingGroupKeys(target.results)
   const usedCodes = new Set(target.results.map(r => norm(r.parameterCode)).filter(Boolean))
-  const usedNames = new Set(target.results.map(r => norm(r.parameterName)).filter(Boolean))
 
   const copiedGroups: string[] = []
   const skippedGroups: string[] = []
   const skippedParameters: string[] = []
   const copiedResults: ResultItem[] = []
-  /** Names of the copied source parameters (copies keep the name), so only their ranges / values come along. */
-  const copiedNames = new Set<string>()
+  /** source parameter id → its copy */
+  const copyOf = new Map<string, ResultItem>()
 
   for (const group of groupResults(source.results)) {
     if (!wanted.has(group.key)) continue
@@ -100,33 +100,39 @@ export function copyResultGroups(
     let copiedAny = false
     for (const param of group.items) {
       const code = norm(param.parameterCode)
-      const name = norm(param.parameterName)
-      if ((code && usedCodes.has(code)) || (name && usedNames.has(name))) {
+      if (code && usedCodes.has(code)) {
         skippedParameters.push(param.parameterCode ? `${param.parameterName} (${param.parameterCode})` : param.parameterName)
         continue
       }
       if (code) usedCodes.add(code)
-      if (name) usedNames.add(name)
-      copiedResults.push({
+      const copy: ResultItem = {
         ...param,
         id: makeId('r'),
         reflexTests: param.reflexTests.map(rt => ({ ...rt })),
         overallResultGroups: [...param.overallResultGroups],
         resultSuggestions: param.resultSuggestions ? [...param.resultSuggestions] : param.resultSuggestions,
         isDefault: false,
-      })
-      copiedNames.add(param.parameterName)
+      }
+      copiedResults.push(copy)
+      copyOf.set(param.id, copy)
       copiedAny = true
     }
     if (copiedAny) copiedGroups.push(group.key)
   }
 
-  const copiedRanges: ReferenceRangeItem[] = source.referenceRanges
-    .filter(r => copiedNames.has(r.parameter))
-    .map(r => ({ ...r, id: makeId('rr') }))
-  const copiedValues: ReferenceValueItem[] = source.referenceValues
-    .filter(v => copiedNames.has(v.parameter))
-    .map(v => ({ ...v, id: makeId('rv') }))
+  /** The copy of the parameter a range / value belongs to, or undefined when that parameter was not copied. */
+  const copiedParamFor = (item: ReferenceRangeItem | ReferenceValueItem): ResultItem | undefined => {
+    const sourceParam = resultFor(item, source.results)
+    return sourceParam ? copyOf.get(sourceParam.id) : undefined
+  }
+  const copiedRanges: ReferenceRangeItem[] = source.referenceRanges.flatMap(r => {
+    const param = copiedParamFor(r)
+    return param ? [{ ...r, id: makeId('rr'), parameterId: param.id, parameter: param.parameterName }] : []
+  })
+  const copiedValues: ReferenceValueItem[] = source.referenceValues.flatMap(v => {
+    const param = copiedParamFor(v)
+    return param ? [{ ...v, id: makeId('rv'), parameterId: param.id, parameter: param.parameterName }] : []
+  })
 
   const results = [...target.results, ...copiedResults]
   // A calculated parameter copied without the parameters its formula uses would fail Save. Report those so the

@@ -11,13 +11,13 @@ import { ParameterConfigPanel, type ConfigPanelKey, type VisiblePanels } from '.
 import { ParametersTable, TOGGLEABLE_COLUMNS, type ToggleableColumnKey } from './ParametersTable'
 import { CustomizeFieldsSheet } from './CustomizeFieldsSheet'
 
-const makeRow = (groupName: string, groupLayout: string, isDefault: boolean): ResultItem => ({
+const makeRow = (groupName: string, groupLayout: string): ResultItem => ({
   id: `r-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   groupName, groupLayout, parameterName: '', parameterCode: '', method: '',
   nabl: false, cap: false, parameterType: 'Measured', resultEntryMode: 'Manual', calculationFormula: '',
   reportingUnit: '', resultRounding: '2 Decimal', allowableUnits: '', resultSuggestions: [], defaultValue: '',
   decimalPlaces: 2, resultType: 'Quantitative', abnormalFlagLogic: '',
-  reflexTests: [], overallResultGroups: [], criticalValueMin: '', criticalValueMax: '', notes: '', isDefault,
+  reflexTests: [], overallResultGroups: [], criticalValueMin: '', criticalValueMax: '', notes: '', isDefault: false,
 })
 
 const deriveDefaultPanels = (row: ResultItem): VisiblePanels => ({
@@ -68,6 +68,12 @@ export function AddResultDialog({
   if (!open) return null
 
   const methodSuggestions = Array.from(new Set([...METHODS, ...data.results.map(r => r.method)].filter(Boolean)))
+  // What a formula can reference: the test's OTHER groups (as committed) plus this dialog's live rows (the group being
+  // edited is taken from `results`, so it is left out of data.results to avoid listing it twice).
+  const allParams = [
+    ...(committedKey === null ? data.results : data.results.filter(r => r.groupName !== committedKey)),
+    ...results,
+  ].map(r => ({ groupName: r.groupName, parameterCode: r.parameterCode, parameterName: r.parameterName }))
   const expandedRow = expandedRowId ? results.find(r => r.id === expandedRowId) ?? null : null
 
   const setGroupField = (patch: Partial<typeof groupDraft>) => {
@@ -85,11 +91,8 @@ export function AddResultDialog({
 
   const moveRow = (from: number, to: number) => setResults(prev => arrayMove(prev, from, to))
 
-  const makeDefault = (id: string) =>
-    setResults(prev => prev.map(r => ({ ...r, isDefault: r.id === id })))
-
   const addParameterRow = () => {
-    const row = makeRow(groupDraft.groupName, groupDraft.groupLayout, results.length === 0)
+    const row = makeRow(groupDraft.groupName, groupDraft.groupLayout)
     setResults(prev => [...prev, row])
     setExpandedRowId(row.id)
   }
@@ -113,13 +116,9 @@ export function AddResultDialog({
 
   const commit = () => {
     setData(prev => {
-      const hasDefaultLocally = results.some(r => r.isDefault)
-      const base = hasDefaultLocally
-        ? prev.results.map(r => (committedKey !== null && r.groupName === committedKey ? r : { ...r, isDefault: false }))
-        : prev.results
-      if (committedKey === null) return { ...prev, results: [...base, ...results] }
+      if (committedKey === null) return { ...prev, results: [...prev.results, ...results] }
       let inserted = false
-      const merged = base.flatMap(r => {
+      const merged = prev.results.flatMap(r => {
         if (r.groupName !== committedKey) return [r]
         if (inserted) return []
         inserted = true
@@ -178,7 +177,6 @@ export function AddResultDialog({
                 methodSuggestions={methodSuggestions}
                 onUpdateRow={updateRow}
                 onDeleteRow={deleteRow}
-                onMakeDefault={makeDefault}
                 onExpand={id => setExpandedRowId(id)}
                 onOpenSubpanel={openSubpanel}
                 onReorder={moveRow}
@@ -192,6 +190,7 @@ export function AddResultDialog({
                     visiblePanels={getPanels(expandedRow.id, expandedRow)}
                     onTogglePanel={key => togglePanel(expandedRow.id, expandedRow, key)}
                     onCollapseRow={() => setExpandedRowId(null)}
+                    allParams={allParams}
                   />
                 </div>
               )}

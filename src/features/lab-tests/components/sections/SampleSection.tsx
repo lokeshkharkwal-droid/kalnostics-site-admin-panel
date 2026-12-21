@@ -4,10 +4,14 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import { cn } from '@/shared/utils'
 import { Button, Input } from '@/shared/ui'
 import type { LabTest, SampleItem } from '../../interfaces'
-import { CONTAINERS, SAMPLE_TYPES, opts } from '../../utils/constants'
+import { CONTAINERS, SAMPLE_TYPES, SAMPLE_TYPE_OPTIONS, opts } from '../../utils/constants'
 import { Modal } from '../Modal'
 import { SelectField, TextArea, YesNoField } from '../controls'
 import { PencilIcon, PlusIcon, StarIcon, TrashIcon } from '../icons'
+
+/** The option list plus the saved value when it is not on the list (e.g. an older template), so it shows instead of a blank field. */
+const withCurrent = (list: readonly string[], current: string): string[] =>
+  current && !list.includes(current) ? [current, ...list] : [...list]
 
 /* ─── Sample Section ─── */
 export function SampleSection({ data, setData }: { data: LabTest; setData: Dispatch<SetStateAction<LabTest>> }) {
@@ -25,23 +29,18 @@ export function SampleSection({ data, setData }: { data: LabTest; setData: Dispa
   const openEdit = (s: SampleItem) => { setForm({ ...s }); setEditItem(s); setFormOpen(true) }
 
   const handleSave = () => {
-    setData(prev => editItem
-      ? { ...prev, samples: prev.samples.map(s => s.id === editItem.id ? form : s) }
-      : { ...prev, samples: [...prev.samples, form] })
+    setData(prev => {
+      const samples = editItem ? prev.samples.map(s => s.id === editItem.id ? form : s) : [...prev.samples, form]
+      // At most one Default sample (the database allows only one; two would fail the save with a misleading
+      // "name already exists" error): saving this one as Default takes the mark off every other sample.
+      return { ...prev, samples: form.isDefault ? samples.map(s => s.id === form.id ? s : { ...s, isDefault: false }) : samples }
+    })
     setFormOpen(false)
   }
   const makeDefault = (id: string) => setData(prev => ({ ...prev, samples: prev.samples.map(s => ({ ...s, isDefault: s.id === id })) }))
   const deleteSample = (id: string) => setData(prev => ({ ...prev, samples: prev.samples.filter(s => s.id !== id) }))
 
-  // Auto-fill on sample name change
-  const handleSampleNameChange = (name: string) => {
-    const autoFill: Record<string, Partial<SampleItem>> = {
-      'Blood (EDTA)': { sampleType: 'Blood', containerType: 'EDTA Tube (Purple)', transportTemp: '2-8°C', stability: '24h at 4°C' },
-      'Serum (Plain)': { sampleType: 'Serum', containerType: 'Plain Tube (Red)', transportTemp: '2-8°C', stability: '7 days at -20°C' },
-      Urine: { sampleType: 'Urine', containerType: 'Urine Container', transportTemp: '2-8°C', stability: '4h at RT' },
-    }
-    setForm(prev => ({ ...prev, sampleName: name, ...(autoFill[name] ?? {}) }))
-  }
+  const handleSampleNameChange = (name: string) => setForm(prev => ({ ...prev, sampleName: name }))
 
   return (
     <div className="space-y-3">
@@ -84,8 +83,8 @@ export function SampleSection({ data, setData }: { data: LabTest; setData: Dispa
           </>}
         >
           <div className="grid grid-cols-2 gap-3">
-            <SelectField label="Sample Name" value={form.sampleName} onChange={handleSampleNameChange} options={opts(SAMPLE_TYPES)} placeholder="Select…" />
-            <Input label="Sample Type" value={form.sampleType} onChange={e => setForm(p => ({ ...p, sampleType: e.target.value }))} />
+            <SelectField label="Sample Name" value={form.sampleName} onChange={handleSampleNameChange} options={opts(withCurrent(SAMPLE_TYPES, form.sampleName))} placeholder="Select…" />
+            <SelectField label="Sample Type" value={form.sampleType} onChange={v => setForm(p => ({ ...p, sampleType: v }))} options={opts(withCurrent(SAMPLE_TYPE_OPTIONS, form.sampleType))} placeholder="Select…" />
             <SelectField label="Container Type" value={form.containerType} onChange={v => setForm(p => ({ ...p, containerType: v }))} options={opts(CONTAINERS)} placeholder="Select…" />
             <Input label="Sample Size" value={form.sampleSize} onChange={e => setForm(p => ({ ...p, sampleSize: e.target.value }))} />
             <Input label="Collection Method" value={form.collectionMethod} onChange={e => setForm(p => ({ ...p, collectionMethod: e.target.value }))} />

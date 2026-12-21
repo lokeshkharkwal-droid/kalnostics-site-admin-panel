@@ -3,8 +3,9 @@ import type { LabTestListRow, LabTestListView } from '@/entities/lab-test'
 /* ═══════════════════════════════════════
    Rich UI Lab Test model (string-based).
    The form edits this shape; it is mapped to/from the backend DTO/entity in
-   ../utils/mapping.ts. Only genuinely tenant-scoped fields (Department /
-   Category / Sub Category / Mandatory Test / Report Template / PDF / Image /
+   ../utils/mapping.ts. Department / Category / Sub Category reference the
+   SITE_ADMIN catalogue templates (as in the Business Admin form). Only genuinely
+   tenant-scoped fields (Mandatory Test / Report Template / PDF / Image /
    Group & Icon Settings / Lab Adapter scope / Version Control) are deliberately
    omitted — they reference per-tenant data that doesn't exist on a SITE_ADMIN
    global template. Non-tenant configuration (Approval Workflow, interval
@@ -66,7 +67,10 @@ export interface ResultItem {
 
 export interface ReferenceRangeItem {
   id: string
+  /** The parameter's display name (kept in step with the result row; see `@/shared/utils/parameter-link`). */
   parameter: string
+  /** The result row's id: the link that survives a rename (an item without one falls back to the name). */
+  parameterId?: string
   method: string
   unit: string
   gender: string
@@ -84,7 +88,10 @@ export interface ReferenceRangeItem {
 
 export interface ReferenceValueItem {
   id: string
+  /** See `ReferenceRangeItem.parameter`. */
   parameter: string
+  /** See `ReferenceRangeItem.parameterId`. */
+  parameterId?: string
   method: string
   gender: string
   ageFrom: string
@@ -101,6 +108,14 @@ export interface LabTest {
   testDisplay: string
   testCode: string
   aka: string
+  // Classification — SITE_ADMIN template ids ('' = none) plus their display
+  // names (names are resolved on Edit; the read endpoint returns only ids).
+  departmentId: string
+  department: string
+  categoryId: string
+  category: string
+  subCategoryId: string
+  subCategory: string
   processMethod: string
   approvalWorkflow: string
   hideInOrderScreen: boolean
@@ -109,6 +124,7 @@ export interface LabTest {
   loincCode: string
   samplePriorityType: string
   enable: boolean
+  allowProvisionalReport: boolean
   repeatIntervalRestriction: boolean
   intervalDuration: string
   intervalUnit: string

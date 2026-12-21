@@ -3,9 +3,10 @@
 import { cn } from '@/shared/utils'
 import { Input } from '@/shared/ui'
 import type { ResultItem } from '../../../interfaces'
-import { Label, TextArea } from '../../controls'
+import { TextArea } from '../../controls'
 import { ChevronUpIcon, FlaskIcon, NotesIcon, RulerIcon, SigmaIcon } from '../../icons'
 import { ReflexTestPicker } from '../ReflexTestPicker'
+import { FormulaBuilder, type FormulaBuilderParam } from './FormulaBuilder'
 
 export type ConfigPanelKey =
   | 'reflexTest' | 'calculationFormula' | 'allowableUnits'
@@ -28,10 +29,12 @@ const PANELS: { key: ConfigPanelKey; label: string; icon: (p: { className?: stri
  * on any other field's value; purely user-toggled, mirroring the reference).
  */
 export function ParameterConfigPanel({
-  row, onChange, visiblePanels, onTogglePanel, onCollapseRow,
+  row, onChange, visiblePanels, onTogglePanel, onCollapseRow, allParams,
 }: {
   row: ResultItem
   onChange: (patch: Partial<ResultItem>) => void
+  /** Every parameter of the test (all groups, including the dialog's unsaved rows): what a formula can reference. */
+  allParams: FormulaBuilderParam[]
   visiblePanels: VisiblePanels
   onTogglePanel: (key: ConfigPanelKey) => void
   onCollapseRow: () => void
@@ -78,13 +81,13 @@ export function ParameterConfigPanel({
           />
         )}
         {visiblePanels.calculationFormula && (
-          <div>
-            <Label>Formula {row.parameterType === 'Calculated' && <span className="text-notion-red">*</span>}</Label>
-            <Input
-              className="mt-1"
-              placeholder="e.g. (A + B) / 2"
+          <div className="rounded-lg border border-notion-line bg-white p-3">
+            {/* Entering a formula makes the parameter Calculated (same as the Business Admin form). */}
+            <FormulaBuilder
               value={row.calculationFormula}
-              onChange={e => onChange({ calculationFormula: e.target.value })}
+              onChange={v => onChange(v.trim() ? { calculationFormula: v, parameterType: 'Calculated' } : { calculationFormula: v })}
+              params={allParams}
+              selfCode={row.parameterCode}
             />
           </div>
         )}

@@ -53,12 +53,16 @@ export async function deleteCategory(id: string): Promise<CategoryEntity> {
 }
 
 /** Page fetcher for `PaginatedSelect` — the parent Category dropdown in the
- *  Sub-Category form. Only ACTIVE templates are selectable. */
+ *  Sub-Category form and the Category field of the Lab Test form. Only ACTIVE
+ *  templates are selectable. `filters.departmentId` narrows the list to the
+ *  categories under that department (the Lab Test form's cascade). */
 export async function fetchCategoryOptionsPage(
   { page, search, pageSize }: { page: number; search: string; pageSize: number },
+  filters: { departmentId?: string } = {},
 ): Promise<PageResult> {
   const query: Record<string, string | number> = { page, limit: pageSize, status: 'ACTIVE' }
   if (search.trim()) query.search = search.trim()
+  if (filters.departmentId) query.departmentId = filters.departmentId
   const res = await api.get<CategoryListRow[]>(BASE, { params: query, skipSuccessToast: true })
   const meta = (res as { meta?: ListMeta }).meta ?? {}
   return {

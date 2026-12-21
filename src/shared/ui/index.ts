@@ -19,6 +19,8 @@ export { RadioGroup, type RadioOption } from './radio-group'
 // NOTE: `HtmlEditor` (TinyMCE) is intentionally NOT re-exported here — like
 // `RichEditor`, it pulls in a large, browser-only module graph. Import it lazily
 // where used: `dynamic(() => import('@/shared/ui/html-editor').then(m => m.HtmlEditor), { ssr: false })`.
+// The same goes for `NotesRichTextEditor` (TinyMCE, lab-test Notes):
+// `dynamic(() => import('@/shared/ui/notes-rich-text-editor').then(m => m.NotesRichTextEditor), { ssr: false })`.
 export { PdfPreviewOverlay } from './pdf-preview-overlay'
 // NOTE: `RichEditor` is intentionally NOT re-exported here. It pulls in the full
 // tiptap + ProseMirror module graph (very large). Re-exporting it from this

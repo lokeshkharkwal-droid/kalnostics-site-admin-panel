@@ -12,6 +12,7 @@ import { fromEntity, toWriteDto } from '../utils/mapping'
 import {
   createLabTest, deleteLabTest, getLabTest, listLabTests, updateLabTest,
 } from '../services/lab-tests.api'
+import { resolveClassificationNames } from '../services/classification.api'
 import { LabTestViewGrid } from './LabTestViewGrid'
 import { LabTestFormModal } from './LabTestFormModal'
 import { Modal } from './Modal'
@@ -47,9 +48,18 @@ export function LabTestsPage() {
   const invalidate = () => qc.invalidateQueries({ queryKey: QK })
 
   const saveMut = useMutation({
-    mutationFn: ({ test, isCreate }: { test: LabTest; isCreate: boolean }) =>
+    mutationFn: ({ test, isCreate }: { test: LabTest; isCreate: boolean; closeAfter: boolean }) =>
       isCreate ? createLabTest(toWriteDto(test)) : updateLabTest(test.id, toWriteDto(test)),
-    onSuccess: () => { invalidate(); setForm(null) },
+    onSuccess: (saved, { test, closeAfter }) => {
+      invalidate()
+      // "Save & Close" closes. "Save" keeps the form open on the SAVED test (as Edit), so the next Save
+      // updates it instead of creating the same test again. The saved entity carries only the
+      // classification ids (the same ones just sent), so their names are kept from the form.
+      setForm(closeAfter ? null : {
+        test: { ...fromEntity(saved), department: test.department, category: test.category, subCategory: test.subCategory },
+        isCreate: false,
+      })
+    },
   })
 
   const toggleMut = useMutation({
@@ -67,8 +77,10 @@ export function LabTestsPage() {
 
   const openEdit = async (id: string) => {
     try {
-      const full = await getLabTest(id)
-      setForm({ test: fromEntity(full), isCreate: false })
+      const test = fromEntity(await getLabTest(id))
+      // The read endpoint returns only the classification ids; show their names, not UUIDs.
+      const names = await resolveClassificationNames(test)
+      setForm({ test: { ...test, ...names }, isCreate: false })
     } catch { /* error toast handled globally */ }
   }
 
@@ -144,10 +156,12 @@ export function LabTestsPage() {
       {/* Add / Edit form */}
       {form && (
         <LabTestFormModal
+          // A new key after "Save" remounts the form with the saved test (its server ids and values).
+          key={form.test.id}
           test={form.test}
           isCreate={form.isCreate}
           saving={saveMut.isPending}
-          onSave={t => saveMut.mutate({ test: t, isCreate: form.isCreate })}
+          onSave={(t, closeAfter) => saveMut.mutate({ test: t, isCreate: form.isCreate, closeAfter })}
           onClose={() => setForm(null)}
         />
       )}

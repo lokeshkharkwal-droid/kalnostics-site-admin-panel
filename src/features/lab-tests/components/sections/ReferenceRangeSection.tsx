@@ -8,8 +8,12 @@ import type { LabTest, ReferenceRangeItem } from '../../interfaces'
 import { AGE_UNITS, GENDER_OPTIONS, METHODS, opts } from '../../utils/constants'
 import { Modal } from '../Modal'
 import { SelectField } from '../controls'
-import { PencilIcon, PlusIcon, StarIcon, TrashIcon } from '../icons'
+import { CopyIcon, PencilIcon, PlusIcon, StarIcon, TrashIcon } from '../icons'
 import { ParameterNameSelect } from './ParameterNameSelect'
+import { validateReferenceRange } from '../../utils/validate'
+import { isSameDefaultGroup } from '../../utils/referenceRangeOverlap'
+import { resultFor } from '@/shared/utils/parameter-link'
+import { DisplayTextarea } from './DisplayTextarea'
 
 /* ─── Reference Range Section ─── */
 export function ReferenceRangeSection({ data, setData }: { data: LabTest; setData: Dispatch<SetStateAction<LabTest>> }) {
@@ -22,21 +26,56 @@ export function ReferenceRangeSection({ data, setData }: { data: LabTest; setDat
     lowerLimit: '', upperLimit: '', criticalMin: '', criticalMax: '', displayRange: '', isDefault: false,
   })
   const [form, setForm] = useState<ReferenceRangeItem>(empty())
+  const [formError, setFormError] = useState<string | null>(null)
 
+  const openForm = (item: ReferenceRangeItem, editing: ReferenceRangeItem | null) => {
+    setForm(item); setEditItem(editing); setFormError(null); setFormOpen(true)
+  }
+
+  // "Save Range" runs the range's own checks (limits, calendar age band, no duplicate / overlap with
+  // another range of the parameter) so a bad row is caught here, not only on the test's Save.
   const handleSave = () => {
+    const others = data.referenceRanges.filter(r => r.id !== form.id)
+    const error = validateReferenceRange(form, [...others, form])
+    if (error) { setFormError(error); return }
     setData(prev => editItem
       ? { ...prev, referenceRanges: prev.referenceRanges.map(r => r.id === editItem.id ? form : r) }
       : { ...prev, referenceRanges: [...prev.referenceRanges, form] })
     setFormOpen(false)
   }
-  const makeDefault = (id: string) => setData(prev => ({ ...prev, referenceRanges: prev.referenceRanges.map(r => ({ ...r, isDefault: r.id === id })) }))
+  // One Default per (parameter, method, unit, gender, age band) group, as the backend requires: marking a range
+  // takes the mark off only the other ranges of ITS group; clicking a Default range unmarks it.
+  const toggleDefault = (id: string) => setData(prev => {
+    const target = prev.referenceRanges.find(r => r.id === id)
+    if (!target) return prev
+    return {
+      ...prev,
+      referenceRanges: prev.referenceRanges.map(r => {
+        if (r.id === id) return { ...r, isDefault: !target.isDefault }
+        return !target.isDefault && isSameDefaultGroup(target, r) ? { ...r, isDefault: false } : r
+      }),
+    }
+  })
+  // Duplicate: the Add form opens with every value of the range copied (a new id, never the Default), so only what
+  // differs has to be changed. Saving it unchanged is caught as "A similar reference range already exists."
+  const duplicateRange = (r: ReferenceRangeItem) => openForm({ ...r, id: empty().id, isDefault: false }, null)
+  // Picking the parameter fills Method and Unit from its result row when they are still empty.
+  const pickParameter = (pick: { parameterId: string; parameter: string }) => setForm(p => {
+    const result = resultFor(pick, data.results)
+    return {
+      ...p,
+      ...pick,
+      method: p.method || result?.method || '',
+      unit: p.unit || result?.reportingUnit || '',
+    }
+  })
   const deleteRange = (id: string) => setData(prev => ({ ...prev, referenceRanges: prev.referenceRanges.filter(r => r.id !== id) }))
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-notion-sub">{data.referenceRanges.length} reference range(s)</span>
-        <Button size="sm" onClick={() => { setForm(empty()); setEditItem(null); setFormOpen(true) }}><PlusIcon className="h-3.5 w-3.5" />Add Range</Button>
+        <Button size="sm" onClick={() => openForm(empty(), null)}><PlusIcon className="h-3.5 w-3.5" />Add Range</Button>
       </div>
 
       {/* Drag a row by its grip to reorder it; the order is saved as each row's sortOrder (mapping.ts). */}
@@ -49,12 +88,13 @@ export function ReferenceRangeSection({ data, setData }: { data: LabTest; setDat
               <span><strong>Gender:</strong> {r.gender}</span>
               <span><strong>Age:</strong> {r.ageFrom}–{r.ageTo} {r.ageToUnit}</span>
               <span><strong>Range:</strong> {r.lowerLimit || '—'} – {r.upperLimit || '—'}</span>
-              <span><strong>Display:</strong> {r.displayRange || '—'}</span>
+              <span className="whitespace-pre-line"><strong>Display:</strong> {r.displayRange || '—'}</span>
               {r.isDefault && <span className="flex items-center gap-1 text-notion-blue"><StarIcon className="h-3 w-3" />Default</span>}
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <button type="button" title="Edit reference range" onClick={() => { setForm({ ...r }); setEditItem(r); setFormOpen(true) }} className="rounded p-1.5 text-notion-sub hover:bg-notion-hover"><PencilIcon className="h-3.5 w-3.5" /></button>
-              {!r.isDefault && <Button size="sm" variant="secondary" onClick={() => makeDefault(r.id)}>Set Default</Button>}
+              <button type="button" title="Edit reference range" onClick={() => openForm({ ...r }, r)} className="rounded p-1.5 text-notion-sub hover:bg-notion-hover"><PencilIcon className="h-3.5 w-3.5" /></button>
+              <button type="button" title="Duplicate reference range" onClick={() => duplicateRange(r)} className="rounded p-1.5 text-notion-sub hover:bg-notion-hover"><CopyIcon className="h-3.5 w-3.5" /></button>
+              <Button size="sm" variant="secondary" onClick={() => toggleDefault(r.id)}>{r.isDefault ? 'Unset Default' : 'Set Default'}</Button>
               <button type="button" title="Delete reference range" onClick={() => deleteRange(r.id)} className="rounded p-1.5 text-notion-red hover:bg-notion-hover"><TrashIcon className="h-3.5 w-3.5" /></button>
             </div>
           </div>
@@ -75,7 +115,7 @@ export function ReferenceRangeSection({ data, setData }: { data: LabTest; setDat
           </>}
         >
           <div className="grid grid-cols-2 gap-3">
-            <ParameterNameSelect results={data.results} value={form.parameter} onChange={v => setForm(p => ({ ...p, parameter: v }))} />
+            <ParameterNameSelect results={data.results} value={form} onChange={pickParameter} />
             <AutosuggestInput label="Method" value={form.method} onChange={v => setForm(p => ({ ...p, method: v }))} suggestions={methodSuggestions} placeholder="Type or select a method…" />
             <Input label="Unit" value={form.unit} onChange={e => setForm(p => ({ ...p, unit: e.target.value }))} placeholder="e.g. mg/dL" />
             <SelectField label="Gender" value={form.gender} onChange={v => setForm(p => ({ ...p, gender: v }))} options={opts(GENDER_OPTIONS)} />
@@ -92,9 +132,10 @@ export function ReferenceRangeSection({ data, setData }: { data: LabTest; setDat
             <Input label="Critical Min" value={form.criticalMin} onChange={e => setForm(p => ({ ...p, criticalMin: e.target.value }))} />
             <Input label="Critical Max" value={form.criticalMax} onChange={e => setForm(p => ({ ...p, criticalMax: e.target.value }))} />
             <div className="col-span-2">
-              <Input label="Display of Reference Range" value={form.displayRange} onChange={e => setForm(p => ({ ...p, displayRange: e.target.value }))} />
+              <DisplayTextarea label="Display of Reference Range" value={form.displayRange} onChange={v => setForm(p => ({ ...p, displayRange: v }))} />
             </div>
           </div>
+          {formError && <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-notion-red" role="alert">{formError}</p>}
         </Modal>
       )}
     </div>
