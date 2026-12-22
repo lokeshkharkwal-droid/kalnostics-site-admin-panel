@@ -90,21 +90,39 @@ export interface LegacyImportProgress {
   departmentsDone: number
   testsTotal: number
   testsProcessed: number
-  created: number
+  imported: number
   skipped: number
-  errors: number
+  failed: number
+}
+
+/** A test intentionally NOT imported, with why (for the "Show Test" dialog). */
+export interface SkippedTestInfo {
+  legacyId: number
+  name: string
+  reason: string
+}
+
+/** A test that genuinely failed to import, with the error reason. */
+export interface FailedTestInfo {
+  legacyId: number
+  name: string
+  error: string
 }
 
 export interface LegacyImportSummary {
   departments: { created: number; reused: number }
   tests: {
     total: number
-    created: number
+    imported: number
+    skipped: number
+    failed: number
     skippedExisting: number
     skippedRadiology: number
     skippedPanel: number
-    errors: number
   }
+  referenceRanges: { migrated: number; skipped: number }
+  skippedTests: SkippedTestInfo[]
+  failedTests: FailedTestInfo[]
 }
 
 export interface LegacyImportJob {
