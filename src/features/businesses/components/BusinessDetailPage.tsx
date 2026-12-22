@@ -16,6 +16,7 @@ import { AdminAccountTab } from './AdminAccountTab'
 import { BranchesTab } from './BranchesTab'
 import { ConfigurationModal } from './ConfigurationModal'
 import { SettingsModal } from './SettingsModal'
+import { ImportLegacyDataModal } from './ImportLegacyDataModal'
 
 type DetailTab = 'info' | 'subscription' | 'localization' | 'branches' | 'admin'
 
@@ -37,7 +38,7 @@ export function BusinessDetailPage() {
   const [form, setForm] = useState<IEditForm | null>(null)
   const [saveError, setSaveError] = useState('')
   const [activeTab, setActiveTab] = useState<DetailTab>('info')
-  const [modal, setModal] = useState<'config' | 'settings' | null>(null)
+  const [modal, setModal] = useState<'config' | 'settings' | 'import' | null>(null)
   const autoEditHandled = useRef(false)
 
   const { data: tenant, isLoading, error } = useQuery({
@@ -204,6 +205,9 @@ export function BusinessDetailPage() {
                 <Button variant="secondary" size="sm" onClick={() => setModal('settings')}>
                   Settings
                 </Button>
+                <Button variant="secondary" size="sm" onClick={() => setModal('import')}>
+                  Import from Legacy Data
+                </Button>
               </>
             )}
           </div>
@@ -254,6 +258,9 @@ export function BusinessDetailPage() {
       )}
       {modal === 'settings' && (
         <SettingsModal tenantId={tenant.id} onClose={() => setModal(null)} />
+      )}
+      {modal === 'import' && (
+        <ImportLegacyDataModal tenantId={tenant.id} onClose={() => setModal(null)} />
       )}
     </div>
   )

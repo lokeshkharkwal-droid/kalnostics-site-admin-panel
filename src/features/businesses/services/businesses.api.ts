@@ -81,6 +81,62 @@ export async function updateTenant(id: string, body: Record<string, unknown>): P
   return res.data as TenantDetail
 }
 
+// ── Import from Legacy Data (EzHealthTrack → Kalnostics) ─────────────────────
+export type LegacyImportStatus = 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'INTERRUPTED'
+
+export interface LegacyImportProgress {
+  phase: 'PREPARING' | 'DEPARTMENTS' | 'TESTS' | 'DONE' | 'FAILED'
+  departmentsTotal: number
+  departmentsDone: number
+  testsTotal: number
+  testsProcessed: number
+  created: number
+  skipped: number
+  errors: number
+}
+
+export interface LegacyImportSummary {
+  departments: { created: number; reused: number }
+  tests: {
+    total: number
+    created: number
+    skippedExisting: number
+    skippedRadiology: number
+    skippedPanel: number
+    errors: number
+  }
+}
+
+export interface LegacyImportJob {
+  id: string
+  targetTenantId: string
+  legacyTenantId: number
+  status: LegacyImportStatus
+  progress: LegacyImportProgress
+  result: LegacyImportSummary | null
+  error: { code?: string; message?: string } | null
+  startedAt: string
+  finishedAt: string | null
+}
+
+/** Start an EzHealthTrack → Kalnostics import of `legacyTenantId` into business
+ *  `id`. Returns the created job (RUNNING) to poll. Toasts are suppressed — the
+ *  modal shows progress/outcome itself. */
+export async function startLegacyImport(id: string, legacyTenantId: number): Promise<LegacyImportJob> {
+  const res = await api.post(
+    `/api/v1/siteadmin/tenants/${id}/legacy-import`,
+    { legacyTenantId },
+    { skipSuccessToast: true, skipErrorToast: true },
+  )
+  return res.data as LegacyImportJob
+}
+
+/** Poll an import job's status + progress + result/error. */
+export async function getLegacyImportJob(id: string, jobId: string): Promise<LegacyImportJob> {
+  const res = await api.get<LegacyImportJob>(`/api/v1/siteadmin/tenants/${id}/legacy-import/${jobId}`)
+  return res.data as LegacyImportJob
+}
+
 /** Suspend a business — sets its subscription status to SUSPENDED. */
 export async function suspendTenant(id: string): Promise<TenantDetail> {
   const res = await api.patch(`/api/v1/siteadmin/tenants/${id}/suspend`, undefined, {
