@@ -1,4 +1,5 @@
 import { api } from '@/shared/services/api'
+import type { PageResult } from '@/shared/ui'
 import type { SubCategoryEntity, SubCategoryListRow, SubCategoryWriteDto } from '@/entities/sub-category'
 import type { ListSubCategoriesParams, ListSubCategoriesResult } from '../interfaces'
 
@@ -49,4 +50,22 @@ export async function updateSubCategory(id: string, dto: Partial<SubCategoryWrit
 export async function deleteSubCategory(id: string): Promise<SubCategoryEntity> {
   const res = await api.delete<SubCategoryEntity>(`${BASE}/${id}`, { successMessage: 'Sub-category deleted' })
   return res.data
+}
+
+/** Page fetcher for `PaginatedSelect` — the Sub Category field of the Lab Test
+ *  form. Only ACTIVE templates are selectable. `filters.categoryId` narrows the
+ *  list to the sub-categories under that category (the form's cascade). */
+export async function fetchSubCategoryOptionsPage(
+  { page, search, pageSize }: { page: number; search: string; pageSize: number },
+  filters: { categoryId?: string } = {},
+): Promise<PageResult> {
+  const query: Record<string, string | number> = { page, limit: pageSize, status: 'ACTIVE' }
+  if (search.trim()) query.search = search.trim()
+  if (filters.categoryId) query.categoryId = filters.categoryId
+  const res = await api.get<SubCategoryListRow[]>(BASE, { params: query, skipSuccessToast: true })
+  const meta = (res as { meta?: ListMeta }).meta ?? {}
+  return {
+    data: res.data.map((s) => ({ id: s.id, name: s.name })),
+    meta: { page: meta.page ?? page, totalPages: meta.totalPages ?? 1 },
+  }
 }

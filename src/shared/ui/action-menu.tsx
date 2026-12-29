@@ -9,6 +9,10 @@ export interface ActionMenuItem {
   onClick: () => void
   /** `danger` renders the item in the destructive colour. */
   variant?: 'default' | 'danger'
+  /** When true the item is shown greyed-out and is not clickable. */
+  disabled?: boolean
+  /** Native tooltip (e.g. to explain why an item is disabled). */
+  title?: string
 }
 
 /** Panel width floor — mirrors the `min-w-[10rem]` class (used before measure). */
@@ -111,10 +115,22 @@ export function ActionMenu({ items, label = 'Actions' }: { items: ActionMenuItem
                 key={item.label}
                 role="menuitem"
                 type="button"
-                onClick={(e) => { e.stopPropagation(); setOpen(false); item.onClick() }}
+                disabled={item.disabled}
+                title={item.title}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (item.disabled) return
+                  setOpen(false)
+                  item.onClick()
+                }}
                 className={cn(
-                  'block w-full px-3 py-1.5 text-left text-sm transition-colors hover:bg-notion-hover',
-                  item.variant === 'danger' ? 'text-notion-red' : 'text-notion-text',
+                  'block w-full px-3 py-1.5 text-left text-sm transition-colors',
+                  item.disabled
+                    ? 'cursor-not-allowed text-notion-line2'
+                    : cn(
+                        'hover:bg-notion-hover',
+                        item.variant === 'danger' ? 'text-notion-red' : 'text-notion-text',
+                      ),
                 )}
               >
                 {item.label}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { arrayMove } from '@dnd-kit/sortable'
 import { Badge, Button, Input } from '@/shared/ui'
 import type { LabTest, ResultItem } from '../../../interfaces'
 import { GROUP_LAYOUTS, METHODS, opts } from '../../../utils/constants'
@@ -10,18 +11,22 @@ import { ParameterConfigPanel, type ConfigPanelKey, type VisiblePanels } from '.
 import { ParametersTable, TOGGLEABLE_COLUMNS, type ToggleableColumnKey } from './ParametersTable'
 import { CustomizeFieldsSheet } from './CustomizeFieldsSheet'
 
-const makeRow = (groupName: string, groupLayout: string, isDefault: boolean): ResultItem => ({
+const makeRow = (groupName: string, groupLayout: string): ResultItem => ({
   id: `r-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   groupName, groupLayout, parameterName: '', parameterCode: '', method: '',
   nabl: false, cap: false, parameterType: 'Measured', resultEntryMode: 'Manual', calculationFormula: '',
-  reportingUnit: '', resultRounding: '2 Decimal', allowableUnits: '', decimalPlaces: 2, resultType: 'Quantitative',
-  reflexTests: [], criticalValueMin: '', criticalValueMax: '', notes: '', isDefault,
+  reportingUnit: '', resultRounding: '2 Decimal', allowableUnits: '', resultSuggestions: [], defaultValue: '',
+  decimalPlaces: 2, resultType: 'Quantitative', abnormalFlagLogic: '',
+  reflexTests: [], overallResultGroups: [], criticalValueMin: '', criticalValueMax: '', notes: '', isDefault: false,
 })
 
 const deriveDefaultPanels = (row: ResultItem): VisiblePanels => ({
   reflexTest: row.reflexTests.length > 0,
   calculationFormula: !!row.calculationFormula.trim(),
   allowableUnits: !!(row.allowableUnits ?? '').trim(),
+  resultSuggestions: (row.resultSuggestions ?? []).length > 0,
+  defaultValue: !!(row.defaultValue ?? '').trim(),
+  overallResult: row.overallResultGroups.length > 0,
   notes: !!row.notes.trim(),
 })
 
@@ -63,6 +68,12 @@ export function AddResultDialog({
   if (!open) return null
 
   const methodSuggestions = Array.from(new Set([...METHODS, ...data.results.map(r => r.method)].filter(Boolean)))
+  // What a formula can reference: the test's OTHER groups (as committed) plus this dialog's live rows (the group being
+  // edited is taken from `results`, so it is left out of data.results to avoid listing it twice).
+  const allParams = [
+    ...(committedKey === null ? data.results : data.results.filter(r => r.groupName !== committedKey)),
+    ...results,
+  ].map(r => ({ groupName: r.groupName, parameterCode: r.parameterCode, parameterName: r.parameterName }))
   const expandedRow = expandedRowId ? results.find(r => r.id === expandedRowId) ?? null : null
 
   const setGroupField = (patch: Partial<typeof groupDraft>) => {
@@ -78,11 +89,10 @@ export function AddResultDialog({
     setExpandedRowId(prev => (prev === id ? null : prev))
   }
 
-  const makeDefault = (id: string) =>
-    setResults(prev => prev.map(r => ({ ...r, isDefault: r.id === id })))
+  const moveRow = (from: number, to: number) => setResults(prev => arrayMove(prev, from, to))
 
   const addParameterRow = () => {
-    const row = makeRow(groupDraft.groupName, groupDraft.groupLayout, results.length === 0)
+    const row = makeRow(groupDraft.groupName, groupDraft.groupLayout)
     setResults(prev => [...prev, row])
     setExpandedRowId(row.id)
   }
@@ -99,20 +109,16 @@ export function AddResultDialog({
     setExpandedRowId(rowId)
     setVisiblePanelsByRow(prev => {
       const row = results.find(r => r.id === rowId)
-      const current = prev[rowId] ?? (row ? deriveDefaultPanels(row) : { reflexTest: false, calculationFormula: false, allowableUnits: false, notes: false })
+      const current = prev[rowId] ?? (row ? deriveDefaultPanels(row) : { reflexTest: false, calculationFormula: false, allowableUnits: false, resultSuggestions: false, defaultValue: false, overallResult: false, notes: false })
       return { ...prev, [rowId]: { ...current, [key]: true } }
     })
   }
 
   const commit = () => {
     setData(prev => {
-      const hasDefaultLocally = results.some(r => r.isDefault)
-      const base = hasDefaultLocally
-        ? prev.results.map(r => (committedKey !== null && r.groupName === committedKey ? r : { ...r, isDefault: false }))
-        : prev.results
-      if (committedKey === null) return { ...prev, results: [...base, ...results] }
+      if (committedKey === null) return { ...prev, results: [...prev.results, ...results] }
       let inserted = false
-      const merged = base.flatMap(r => {
+      const merged = prev.results.flatMap(r => {
         if (r.groupName !== committedKey) return [r]
         if (inserted) return []
         inserted = true
@@ -131,7 +137,8 @@ export function AddResultDialog({
   return (
     <>
       <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-        <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-notion-line bg-white shadow-xl">
+        {/* Near-full-screen (viewport minus the 1rem overlay padding), fixed height: header and footer stay pinned, only the body scrolls — same as kaltros-fe FULLSCREEN_DIALOG_CONTENT_CLASS. */}
+        <div className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-notion-line bg-white shadow-xl">
           <div className="flex shrink-0 items-start justify-between gap-4 border-b border-notion-line px-5 py-3.5">
             <div>
               <h2 className="text-sm font-semibold text-notion-text">
@@ -170,9 +177,9 @@ export function AddResultDialog({
                 methodSuggestions={methodSuggestions}
                 onUpdateRow={updateRow}
                 onDeleteRow={deleteRow}
-                onMakeDefault={makeDefault}
                 onExpand={id => setExpandedRowId(id)}
                 onOpenSubpanel={openSubpanel}
+                onReorder={moveRow}
               />
 
               {expandedRow && (
@@ -183,6 +190,7 @@ export function AddResultDialog({
                     visiblePanels={getPanels(expandedRow.id, expandedRow)}
                     onTogglePanel={key => togglePanel(expandedRow.id, expandedRow, key)}
                     onCollapseRow={() => setExpandedRowId(null)}
+                    allParams={allParams}
                   />
                 </div>
               )}
