@@ -9,7 +9,6 @@ export function FlagsSection({ data, set }: { data: LabTest; set: (f: keyof LabT
   return (
     <div className="grid grid-cols-3 gap-4">
       <YesNoField label="Bill Only Test" value={data.billOnlyTest} onChange={x => set('billOnlyTest', x)} />
-      <YesNoField label="Allow Discounts" value={data.isAllowDiscounts} onChange={x => set('isAllowDiscounts', x)} />
       <YesNoField label="Outsource" value={data.outsource} onChange={x => set('outsource', x)} />
       <YesNoField label="Preference Test" value={data.preferredTest} onChange={x => set('preferredTest', x)} />
       <YesNoField label="Sample Flow" value={data.sampleFlow} onChange={x => set('sampleFlow', x)} />

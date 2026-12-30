@@ -142,9 +142,13 @@ export interface LabTest {
   priceMax: number
   priceMin: number
   priceOriginal: number
+  /** Franchisee / Emergency Price – Walk-in; the B2B half is stored separately. */
   franchisePrice: number
+  franchisePriceB2b: number
   emergencyPrice: number
+  emergencyPriceB2b: number
   allowPriceOverride: boolean
+  allowPartialBilling: boolean
   discountCap: number
   // TAT
   tatMin: number
